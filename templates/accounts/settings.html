@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block page_title %}Organization Settings{% endblock %}
+{% block content %}
+<div class="rf-card" style="max-width:780px;">
+  <div class="rf-card-header"><span class="fw-semibold">Road Ferry Operational Settings</span></div>
+  <div class="rf-card-body">
+    <form method="post">
+      {% csrf_token %}
+      <div class="row g-3">
+        {% for field in form %}
+        <div class="col-md-6">
+          {% if field.field.widget.input_type == 'checkbox' %}
+            <div class="form-check mt-4">{{ field }} <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label></div>
+          {% else %}
+            <label for="{{ field.id_for_label }}" class="form-label small fw-semibold">{{ field.label }}</label>
+            {{ field }}
+          {% endif %}
+          {% if field.errors %}<div class="text-danger small mt-1">{{ field.errors|join:" " }}</div>{% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      <button type="submit" class="btn btn-rf-primary mt-4">Save Settings</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

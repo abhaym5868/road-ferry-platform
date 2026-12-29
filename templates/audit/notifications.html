@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Notifications{% endblock %}
+{% block page_title %}Notifications{% endblock %}
+{% block topbar_actions %}
+<form method="post">{% csrf_token %}<button type="submit" class="btn btn-sm btn-outline-secondary">Mark all read</button></form>
+{% endblock %}
+{% block content %}
+<div class="rf-card">
+  <div class="list-group list-group-flush">
+    {% for n in notifications %}
+    <div class="list-group-item d-flex justify-content-between align-items-start gap-2 {% if not n.is_read %}bg-light{% endif %}">
+      <div>
+        <div class="fw-semibold small">{% if not n.is_read %}<span class="badge bg-primary me-1">New</span>{% endif %}{{ n.title }}</div>
+        {% if n.message %}<div class="small text-muted">{{ n.message }}</div>{% endif %}
+        {% if n.link_url %}<a href="{{ n.link_url }}" class="small text-decoration-none">Open</a>{% endif %}
+      </div>
+      <span class="small text-muted text-nowrap">{{ n.created_at|timesince }} ago</span>
+    </div>
+    {% empty %}
+    <div class="rf-empty"><i class="bi bi-bell"></i>No notifications yet.</div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

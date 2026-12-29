@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Record Visit{% endblock %}
+{% block page_title %}Record Field Visit{% endblock %}
+{% block content %}
+<div class="rf-card" style="max-width:680px;">
+  <div class="rf-card-body">
+    <form method="post" enctype="multipart/form-data" data-loading-submit>
+      {% csrf_token %}
+      {{ form.latitude }}{{ form.longitude }}{{ form.accuracy_m }}
+      {% for field in form.visible_fields %}
+      <div class="mb-3">
+        <label for="{{ field.id_for_label }}" class="form-label small fw-semibold">{{ field.label }}</label>
+        {{ field }}
+        {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+        {% if field.errors %}<div class="text-danger small mt-1">{{ field.errors|join:" " }}</div>{% endif %}
+      </div>
+      {% endfor %}
+
+      <div class="p-3 bg-light rounded border mb-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div class="small">
+          <div class="fw-semibold">Optional GPS Evidence</div>
+          <div id="rf-visit-gps-status" class="text-muted">Not attached (optional).</div>
+        </div>
+        <button type="button" id="rf-capture-visit-gps" class="btn btn-sm btn-outline-primary">
+          <i class="bi bi-geo-alt me-1"></i>Attach Current Location
+        </button>
+      </div>
+
+      <div class="d-flex gap-2">
+        <button type="submit" class="btn btn-rf-primary">Submit Visit</button>
+        <a href="{% url 'visits:list' %}" class="btn btn-outline-secondary">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+document.getElementById("rf-capture-visit-gps")?.addEventListener("click", () => {
+  const statusEl = document.getElementById("rf-visit-gps-status");
+  if (!navigator.geolocation) {
+    statusEl.textContent = "Geolocation is not supported by this browser.";
+    return;
+  }
+  statusEl.textContent = "Capturing GPS...";
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      document.getElementById("id_latitude").value = pos.coords.latitude;
+      document.getElementById("id_longitude").value = pos.coords.longitude;
+      document.getElementById("id_accuracy_m").value = pos.coords.accuracy;
+      statusEl.textContent = `Attached: ${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)} (±${Math.round(pos.coords.accuracy)}m)`;
+      statusEl.className = "text-success fw-medium";
+    },
+    () => {
+      statusEl.textContent = "Could not capture location (permission denied or unavailable). You may submit without GPS.";
+      statusEl.className = "text-warning";
+    },
+    { enableHighAccuracy: true, timeout: 10000 }
+  );
+});
+</script>
+{% endblock %}

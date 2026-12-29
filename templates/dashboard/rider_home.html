@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Rider Home{% endblock %}
+{% block page_title %}Welcome, {{ user.get_short_name }}{% endblock %}
+{% block page_subtitle %}<div class="small text-muted">Field rider workspace</div>{% endblock %}
+{% block content %}
+<div class="rf-card mb-3">
+  <div class="rf-card-body d-flex align-items-center justify-content-between flex-wrap gap-3">
+    <div class="d-flex align-items-center gap-3">
+      <div class="rf-status-orb {% if active_session %}online{% else %}offline{% endif %}">
+        <i class="bi {% if active_session %}bi-broadcast{% else %}bi-power{% endif %}"></i>
+      </div>
+      <div>
+        <div class="fw-bold fs-5">{% if active_session %}You are Online{% else %}You are Offline{% endif %}</div>
+        <div class="small text-muted">
+          {% if active_session %}GPS sharing active · {{ active_session.total_distance_km }} km logged this session{% else %}Location is NOT being collected while offline.{% endif %}
+        </div>
+      </div>
+    </div>
+    <a href="{% url 'tracking:rider_console' %}" class="btn {% if active_session %}btn-outline-danger{% else %}btn-rf-primary{% endif %}">
+      {% if active_session %}Manage / Go Offline{% else %}Go Online & Share GPS{% endif %}
+    </a>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-6 col-md-3">
+    <a href="{% url 'leads:create' %}" class="rf-card p-3 text-center text-decoration-none text-dark d-block">
+      <i class="bi bi-plus-circle fs-2 text-success d-block mb-1"></i>
+      <div class="fw-semibold small">New Lead</div>
+    </a>
+  </div>
+  <div class="col-6 col-md-3">
+    <a href="{% url 'visits:create' %}" class="rf-card p-3 text-center text-decoration-none text-dark d-block">
+      <i class="bi bi-camera fs-2 text-primary d-block mb-1"></i>
+      <div class="fw-semibold small">Record Visit</div>
+    </a>
+  </div>
+  <div class="col-6 col-md-3">
+    <a href="{% url 'clients:list' %}" class="rf-card p-3 text-center text-decoration-none text-dark d-block">
+      <i class="bi bi-buildings fs-2 text-secondary d-block mb-1"></i>
+      <div class="fw-semibold small">My Clients</div>
+    </a>
+  </div>
+  <div class="col-6 col-md-3">
+    <a href="{% url 'followups:list' %}" class="rf-card p-3 text-center text-decoration-none text-dark d-block">
+      <i class="bi bi-calendar-check fs-2 {% if overdue_followups %}text-danger{% else %}text-warning{% endif %} d-block mb-1"></i>
+      <div class="fw-semibold small">{{ pending_followups_count }} Follow-ups</div>
+    </a>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="rf-card">
+      <div class="rf-card-header"><span class="fw-semibold">My Open Leads</span><a href="{% url 'leads:list' %}" class="small text-decoration-none">All ({{ my_leads_count }})</a></div>
+      <div class="list-group list-group-flush">
+        {% for lead in my_open_leads %}
+        <a href="{% url 'leads:detail' lead.pk %}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center small">
+          <div><div class="fw-semibold">{{ lead.title }}</div><div class="text-muted">{{ lead.lead_code }} · {{ lead.contact_name }}</div></div>
+          <span class="rf-badge rf-badge-info">{{ lead.get_status_display }}</span>
+        </a>
+        {% empty %}
+        <div class="rf-empty py-4">No open leads yet.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="rf-card">
+      <div class="rf-card-header"><span class="fw-semibold">Upcoming Follow-ups</span><a href="{% url 'followups:create' %}" class="small text-decoration-none">+ Schedule</a></div>
+      <div class="list-group list-group-flush">
+        {% for f in upcoming_followups %}
+        <div class="list-group-item d-flex justify-content-between align-items-center small">
+          <div><div class="fw-semibold">{{ f.title }}</div><div class="text-muted">{{ f.due_at|date:"M d, H:i" }} · {{ f.get_channel_display }}</div></div>
+          {% if f.is_overdue %}<span class="rf-badge rf-badge-danger">Overdue</span>{% else %}<span class="rf-badge rf-badge-warning">Pending</span>{% endif %}
+        </div>
+        {% empty %}
+        <div class="rf-empty py-4">You're all caught up.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

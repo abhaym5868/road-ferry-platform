@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}{{ lead.lead_code }}{% endblock %}
+{% block page_title %}{{ lead.title }}{% endblock %}
+{% block page_subtitle %}<div class="small text-muted tabular-nums">{{ lead.lead_code }} · Created by {{ lead.created_by.full_name }}</div>{% endblock %}
+{% block topbar_actions %}
+<a href="{% url 'leads:edit' lead.pk %}" class="btn btn-sm btn-outline-secondary">Edit Lead</a>
+{% endblock %}
+{% block content %}
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="rf-card mb-3">
+      <div class="rf-card-header">
+        <span class="fw-semibold">Lead Overview</span>
+        <div class="d-flex gap-2">
+          <span class="rf-badge {% if lead.status == 'WON' %}rf-badge-success{% elif lead.status == 'LOST' %}rf-badge-danger{% else %}rf-badge-info{% endif %}">{{ lead.get_status_display }}</span>
+          <span class="rf-badge rf-badge-neutral">{{ lead.get_priority_display }}</span>
+        </div>
+      </div>
+      <div class="rf-card-body small">
+        <dl class="row mb-0">
+          <dt class="col-sm-3 text-muted">Contact</dt><dd class="col-sm-9">{{ lead.contact_name }} · {{ lead.contact_phone }} {% if lead.contact_email %}· {{ lead.contact_email }}{% endif %}</dd>
+          <dt class="col-sm-3 text-muted">Client</dt><dd class="col-sm-9">{% if lead.client %}<a href="{% url 'clients:detail' lead.client.pk %}">{{ lead.client.company_name }}</a>{% else %}—{% endif %}</dd>
+          <dt class="col-sm-3 text-muted">Source</dt><dd class="col-sm-9">{{ lead.get_source_display }}</dd>
+          <dt class="col-sm-3 text-muted">Assigned To</dt><dd class="col-sm-9">{{ lead.assigned_to.full_name|default:"Unassigned" }}</dd>
+          <dt class="col-sm-3 text-muted">Est. Value</dt><dd class="col-sm-9 tabular-nums">{% if lead.estimated_value %}₹ {{ lead.estimated_value }}{% else %}—{% endif %}</dd>
+          {% if lead.notes %}<dt class="col-sm-3 text-muted">Notes</dt><dd class="col-sm-9">{{ lead.notes }}</dd>{% endif %}
+        </dl>
+      </div>
+    </div>
+
+    {% if enquiry %}
+    <div class="rf-card mb-3">
+      <div class="rf-card-header"><span class="fw-semibold"><i class="bi bi-truck me-1"></i>Transport Enquiry</span></div>
+      <div class="rf-card-body small">
+        <dl class="row mb-0">
+          <dt class="col-sm-3 text-muted">Pickup</dt><dd class="col-sm-9">{{ enquiry.pickup_location }} {% if enquiry.pickup_city %}({{ enquiry.pickup_city }}){% endif %}</dd>
+          <dt class="col-sm-3 text-muted">Destination</dt><dd class="col-sm-9">{{ enquiry.destination_location }} {% if enquiry.destination_city %}({{ enquiry.destination_city }}){% endif %}</dd>
+          <dt class="col-sm-3 text-muted">Goods & Vehicle</dt><dd class="col-sm-9">{{ enquiry.goods_type }} · {{ enquiry.vehicle_type }}</dd>
+          <dt class="col-sm-3 text-muted">Load Quantity</dt><dd class="col-sm-9 tabular-nums">{{ enquiry.load_quantity }} {{ enquiry.get_load_unit_display }}</dd>
+          <dt class="col-sm-3 text-muted">Requested Date</dt><dd class="col-sm-9">{{ enquiry.requested_date|date:"M d, Y" }}</dd>
+          <dt class="col-sm-3 text-muted">Recurring</dt><dd class="col-sm-9">{% if enquiry.is_recurring %}{{ enquiry.get_recurring_frequency_display }} {{ enquiry.recurring_details }}{% else %}One-time{% endif %}</dd>
+          {% if enquiry.special_instructions %}<dt class="col-sm-3 text-muted">Instructions</dt><dd class="col-sm-9">{{ enquiry.special_instructions }}</dd>{% endif %}
+        </dl>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="rf-card">
+      <div class="rf-card-header"><span class="fw-semibold">Activity Notes</span></div>
+      <div class="rf-card-body">
+        <form method="post" class="mb-3">
+          {% csrf_token %}
+          {{ note_form.content }}
+          <button type="submit" class="btn btn-sm btn-rf-primary mt-2">Post Note</button>
+        </form>
+        <div class="list-group list-group-flush small">
+          {% for n in notes %}
+          <div class="list-group-item px-0">
+            <div class="d-flex justify-content-between"><span class="fw-semibold">{{ n.author.full_name }}</span><span class="text-muted">{{ n.created_at|timesince }} ago</span></div>
+            <div class="mt-1">{{ n.content }}</div>
+          </div>
+          {% empty %}<div class="text-muted small">No notes yet.</div>{% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    {% if job %}
+    <div class="rf-card mb-3 border-success">
+      <div class="rf-card-body">
+        <div class="small text-success fw-semibold mb-1"><i class="bi bi-check-circle me-1"></i>Converted to Transport Job</div>
+        <div class="fw-bold mb-2">{{ job.job_code }}</div>
+        <a href="{% url 'leads:job_detail' job.pk %}" class="btn btn-sm btn-outline-success w-100">Open Job</a>
+      </div>
+    </div>
+    {% elif convert_form %}
+    <div class="rf-card mb-3">
+      <div class="rf-card-header"><span class="fw-semibold">Convert to Transport Job</span></div>
+      <div class="rf-card-body">
+        <form method="post" action="{% url 'leads:convert' lead.pk %}">
+          {% csrf_token %}
+          {% for field in convert_form %}
+            <div class="mb-2"><label class="form-label small fw-semibold">{{ field.label }}</label>{{ field }}</div>
+          {% endfor %}
+          <button type="submit" class="btn btn-rf-primary w-100 mt-2">Convert Won Lead</button>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="rf-card">
+      <div class="rf-card-header"><span class="fw-semibold">Follow-ups</span><a href="{% url 'followups:create' %}" class="small text-decoration-none">+ Add</a></div>
+      <div class="list-group list-group-flush small">
+        {% for f in followups %}
+        <div class="list-group-item">
+          <div class="fw-semibold">{{ f.title }}</div>
+          <div class="text-muted">{{ f.due_at|date:"M d, H:i" }} · {{ f.get_status_display }}</div>
+        </div>
+        {% empty %}<div class="rf-empty py-3">No follow-ups scheduled.</div>{% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

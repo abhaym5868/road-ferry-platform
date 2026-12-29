@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Visit #{{ visit.pk }}{% endblock %}
+{% block page_title %}Visit #{{ visit.pk }} Verification{% endblock %}
+{% block content %}
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="rf-card">
+      <div class="rf-card-header"><span class="fw-semibold">Private Selfie Evidence</span><span class="rf-badge {% if visit.status == 'APPROVED' %}rf-badge-success{% elif visit.status == 'REJECTED' %}rf-badge-danger{% else %}rf-badge-warning{% endif %}">{{ visit.get_status_display }}</span></div>
+      <div class="rf-card-body">
+        {% if visit.has_selfie %}
+          <img src="{% url 'visits:selfie_media' visit.pk %}" alt="Visit selfie evidence" class="rf-selfie-preview mb-2">
+          <div class="small text-muted tabular-nums">
+            Captured: {{ visit.selfie_evidence.captured_at|date:"M d, Y H:i:s" }} · {{ visit.selfie_evidence.content_type }} · {{ visit.selfie_evidence.file_size_bytes|filesizeformat }}
+          </div>
+          <div class="small text-muted text-truncate" title="{{ visit.selfie_evidence.sha256_hash }}">SHA-256: {{ visit.selfie_evidence.sha256_hash|slice:":20" }}…</div>
+        {% else %}
+          <div class="rf-empty">No selfie uploaded.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="rf-card mb-3">
+      <div class="rf-card-header"><span class="fw-semibold">Visit Details</span></div>
+      <div class="rf-card-body small">
+        <dl class="row mb-0">
+          <dt class="col-sm-4 text-muted">Rider</dt><dd class="col-sm-8 fw-semibold">{{ visit.rider.full_name }}</dd>
+          <dt class="col-sm-4 text-muted">Purpose</dt><dd class="col-sm-8">{{ visit.get_purpose_display }}</dd>
+          <dt class="col-sm-4 text-muted">Visited At</dt><dd class="col-sm-8 tabular-nums">{{ visit.visited_at|date:"M d, Y H:i" }}</dd>
+          <dt class="col-sm-4 text-muted">Client</dt><dd class="col-sm-8">{{ visit.client.company_name|default:"—" }}</dd>
+          <dt class="col-sm-4 text-muted">Lead</dt><dd class="col-sm-8">{{ visit.lead.lead_code|default:"—" }}</dd>
+          <dt class="col-sm-4 text-muted">GPS Evidence</dt>
+          <dd class="col-sm-8 tabular-nums">{% if visit.has_gps_evidence %}{{ visit.latitude }}, {{ visit.longitude }} (±{{ visit.accuracy_m|floatformat:0 }}m){% else %}Not attached{% endif %}</dd>
+          {% if visit.outcome_notes %}<dt class="col-sm-4 text-muted">Notes</dt><dd class="col-sm-8">{{ visit.outcome_notes }}</dd>{% endif %}
+          {% if visit.reviewed_by %}
+          <dt class="col-sm-4 text-muted">Reviewed By</dt><dd class="col-sm-8">{{ visit.reviewed_by.full_name }} ({{ visit.reviewed_at|date:"M d, H:i" }})</dd>
+          <dt class="col-sm-4 text-muted">Review Notes</dt><dd class="col-sm-8">{{ visit.review_notes|default:"—" }}</dd>
+          {% endif %}
+        </dl>
+      </div>
+    </div>
+
+    {% if review_form %}
+    <div class="rf-card">
+      <div class="rf-card-header"><span class="fw-semibold">Admin Verification</span></div>
+      <div class="rf-card-body">
+        <form method="post" action="{% url 'visits:review' visit.pk %}">
+          {% csrf_token %}
+          {% for field in review_form %}<div class="mb-3"><label class="form-label small fw-semibold">{{ field.label }}</label>{{ field }}</div>{% endfor %}
+          <button type="submit" class="btn btn-rf-primary w-100">Submit Decision</button>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

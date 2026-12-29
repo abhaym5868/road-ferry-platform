@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Riders{% endblock %}
+{% block page_title %}Riders{% endblock %}
+{% block topbar_actions %}
+<a href="{% url 'accounts:rider_create' %}" class="btn btn-sm btn-rf-primary"><i class="bi bi-plus-lg me-1"></i>Add Rider</a>
+{% endblock %}
+{% block content %}
+<div class="rf-card">
+  <div class="rf-card-header flex-wrap">
+    <form method="get" class="d-flex gap-2 flex-wrap">
+      <input type="text" name="q" value="{{ query }}" class="form-control form-control-sm" style="width:220px;" placeholder="Search name or email...">
+      <select name="status" class="form-select form-select-sm" style="width:150px;">
+        <option value="">All statuses</option>
+        <option value="online" {% if status_filter == 'online' %}selected{% endif %}>Online</option>
+        <option value="offline" {% if status_filter == 'offline' %}selected{% endif %}>Offline</option>
+        <option value="inactive" {% if status_filter == 'inactive' %}selected{% endif %}>Inactive</option>
+      </select>
+      <button type="submit" class="btn btn-sm btn-outline-secondary">Filter</button>
+    </form>
+  </div>
+  <div class="table-responsive">
+    <table class="table rf-table mb-0">
+      <thead><tr><th>Rider</th><th>Code</th><th>Phone</th><th>Vehicle</th><th>Zone</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+      {% for r in riders %}
+        <tr>
+          <td>
+            <div class="d-flex align-items-center gap-2">
+              <span class="rf-avatar">{{ r.get_initials }}</span>
+              <div><div class="fw-semibold">{{ r.full_name }}</div><div class="small text-muted">{{ r.email }}</div></div>
+            </div>
+          </td>
+          <td class="tabular-nums">{{ r.rider_profile.employee_code|default:"—" }}</td>
+          <td>{{ r.phone }} {% if r.phone_verified %}<i class="bi bi-patch-check-fill text-success" title="Verified"></i>{% endif %}</td>
+          <td>{{ r.rider_profile.vehicle_number|default:"—" }}</td>
+          <td>{{ r.rider_profile.home_zone|default:"—" }}</td>
+          <td>
+            {% if not r.is_active %}<span class="rf-badge rf-badge-danger">Inactive</span>
+            {% elif r.rider_profile.is_online %}<span class="rf-badge rf-badge-success"><span class="rf-pulse-dot"></span> Online</span>
+            {% else %}<span class="rf-badge rf-badge-neutral">Offline</span>{% endif %}
+          </td>
+          <td class="text-end"><a href="{% url 'accounts:rider_edit' r.pk %}" class="btn btn-sm btn-outline-secondary">Edit</a></td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="7"><div class="rf-empty"><i class="bi bi-people"></i><div>No riders found. Add your first rider to start tracking field operations.</div></div></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

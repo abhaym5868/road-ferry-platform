@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Audit Logs{% endblock %}
+{% block page_title %}Security & Audit Logs{% endblock %}
+{% block content %}
+<div class="rf-card">
+  <div class="rf-card-header">
+    <form method="get" class="d-flex gap-2 flex-wrap">
+      <input type="text" name="q" value="{{ query }}" class="form-control form-control-sm" style="width:220px;" placeholder="Search actor or description...">
+      <select name="action" class="form-select form-select-sm" style="width:200px;">
+        <option value="">All actions</option>
+        {% for a in actions %}<option value="{{ a }}" {% if action_filter == a %}selected{% endif %}>{{ a }}</option>{% endfor %}
+      </select>
+      <button type="submit" class="btn btn-sm btn-outline-secondary">Filter</button>
+    </form>
+  </div>
+  <div class="table-responsive">
+    <table class="table rf-table mb-0">
+      <thead><tr><th>Time</th><th>Action</th><th>Actor</th><th>Description</th><th>IP</th></tr></thead>
+      <tbody>
+      {% for ev in page_obj %}
+        <tr>
+          <td class="small text-nowrap tabular-nums">{{ ev.created_at|date:"Y-m-d H:i:s" }}</td>
+          <td><span class="rf-badge rf-badge-neutral">{{ ev.action }}</span></td>
+          <td class="small">{{ ev.actor_email|default:"system" }}</td>
+          <td class="small">{{ ev.description }}</td>
+          <td class="small tabular-nums text-muted">{{ ev.ip_address|default:"—" }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5"><div class="rf-empty"><i class="bi bi-shield-check"></i>No audit events recorded.</div></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% include "includes/pagination.html" %}
+{% endblock %}

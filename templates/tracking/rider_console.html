@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Online & GPS Tracker{% endblock %}
+{% block page_title %}Online Presence & GPS{% endblock %}
+{% block content %}
+<div id="rf-tracker-root" {% if active_session %}data-session-id="{{ active_session.pk }}"{% endif %}>
+  <div class="rf-card mb-3">
+    <div class="rf-card-body">
+      <div class="d-flex align-items-center gap-3 mb-3">
+        <div class="rf-status-orb {% if active_session %}online{% else %}offline{% endif %}">
+          <i class="bi {% if active_session %}bi-broadcast{% else %}bi-geo-alt{% endif %}"></i>
+        </div>
+        <div>
+          <h2 class="h5 fw-bold mb-0">{% if active_session %}Online — Sharing Live GPS{% else %}Offline — Tracking Stopped{% endif %}</h2>
+          <div id="rf-tracker-status" class="small text-muted">
+            {% if active_session %}Active session #{{ active_session.pk }} started {{ active_session.started_at|timesince }} ago.{% else %}No location data is collected while offline or logged out.{% endif %}
+          </div>
+        </div>
+      </div>
+
+      {% if active_session %}
+      <div class="row g-2 mb-3 text-center">
+        <div class="col-4"><div class="p-2 bg-light rounded"><div class="small text-muted">Distance</div><div id="rf-metric-distance" class="fw-bold tabular-nums">{{ active_session.total_distance_km }} km</div></div></div>
+        <div class="col-4"><div class="p-2 bg-light rounded"><div class="small text-muted">Accepted</div><div id="rf-metric-accepted" class="fw-bold tabular-nums text-success">{{ active_session.accepted_points_count }}</div></div></div>
+        <div class="col-4"><div class="p-2 bg-light rounded"><div class="small text-muted">Filtered</div><div id="rf-metric-rejected" class="fw-bold tabular-nums text-warning">{{ active_session.rejected_points_count }}</div></div></div>
+      </div>
+      <div class="small text-muted mb-3">Latest coordinates: <span id="rf-metric-coords" class="tabular-nums fw-semibold">{% if active_session.last_latitude %}{{ active_session.last_latitude }}, {{ active_session.last_longitude }}{% else %}Waiting for GPS lock...{% endif %}</span></div>
+      <button type="button" id="rf-btn-go-offline" class="btn btn-danger w-100 py-2">
+        <i class="bi bi-stop-circle me-1"></i> Go Offline & Stop GPS Tracking
+      </button>
+      {% else %}
+      <div class="alert alert-light border small mb-3">
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" id="rf-gps-consent">
+          <label class="form-check-label" for="rf-gps-consent">
+            I consent to sharing my device GPS location with Road Ferry operations strictly while this online session is active. Tracking stops automatically when I go offline or sign out.
+          </label>
+        </div>
+      </div>
+      <button type="button" id="rf-btn-go-online" class="btn btn-rf-primary w-100 py-2">
+        <i class="bi bi-broadcast me-1"></i> Go Online & Start GPS Session
+      </button>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="rf-card">
+    <div class="rf-card-header"><span class="fw-semibold">My Recent Sessions</span></div>
+    <div class="table-responsive">
+      <table class="table rf-table mb-0">
+        <thead><tr><th>Session</th><th>Started</th><th>Ended</th><th>Distance</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+        {% for s in recent_sessions %}
+          <tr>
+            <td class="tabular-nums">#{{ s.pk }}</td>
+            <td class="small">{{ s.started_at|date:"M d, H:i" }}</td>
+            <td class="small">{{ s.ended_at|date:"M d, H:i"|default:"Active" }}</td>
+            <td class="tabular-nums">{{ s.total_distance_km }} km</td>
+            <td><span class="rf-badge {% if s.status == 'ACTIVE' %}rf-badge-success{% else %}rf-badge-neutral{% endif %}">{{ s.get_status_display }}</span></td>
+            <td class="text-end"><a href="{% url 'tracking:route_playback' s.pk %}" class="btn btn-sm btn-outline-secondary">Route</a></td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="6"><div class="rf-empty py-3">No tracking sessions yet.</div></td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script src="{% static 'js/rider_tracker.js' %}"></script>
+{% endblock %}

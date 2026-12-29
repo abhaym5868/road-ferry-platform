@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Clients{% endblock %}
+{% block page_title %}Client Directory{% endblock %}
+{% block topbar_actions %}
+<a href="{% url 'clients:create' %}" class="btn btn-sm btn-rf-primary"><i class="bi bi-plus-lg me-1"></i>Add Client</a>
+{% endblock %}
+{% block content %}
+<div class="rf-card">
+  <div class="rf-card-header">
+    <form method="get" class="d-flex gap-2 flex-wrap">
+      <input type="text" name="q" value="{{ query }}" class="form-control form-control-sm" style="width:230px;" placeholder="Company, contact, phone, city...">
+      <select name="type" class="form-select form-select-sm" style="width:170px;">
+        <option value="">All client types</option>
+        <option value="EXISTING" {% if client_type == 'EXISTING' %}selected{% endif %}>Existing Clients</option>
+        <option value="PROSPECTIVE" {% if client_type == 'PROSPECTIVE' %}selected{% endif %}>Prospective Clients</option>
+      </select>
+      <button type="submit" class="btn btn-sm btn-outline-secondary">Filter</button>
+    </form>
+  </div>
+  <div class="table-responsive">
+    <table class="table rf-table mb-0">
+      <thead><tr><th>Company</th><th>Contact</th><th>City</th><th>Type</th><th>Assigned Rider</th><th></th></tr></thead>
+      <tbody>
+      {% for c in page_obj %}
+        <tr>
+          <td><a href="{% url 'clients:detail' c.pk %}" class="fw-semibold text-decoration-none">{{ c.company_name }}</a></td>
+          <td class="small">{{ c.contact_person }}<div class="text-muted">{{ c.phone }}</div></td>
+          <td class="small">{{ c.city|default:"—" }}</td>
+          <td><span class="rf-badge {% if c.client_type == 'EXISTING' %}rf-badge-success{% else %}rf-badge-info{% endif %}">{{ c.get_client_type_display }}</span></td>
+          <td class="small">{{ c.assigned_rider.full_name|default:"—" }}</td>
+          <td class="text-end"><a href="{% url 'clients:edit' c.pk %}" class="btn btn-sm btn-outline-secondary">Edit</a></td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6"><div class="rf-empty"><i class="bi bi-buildings"></i>No clients found.</div></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% include "includes/pagination.html" %}
+{% endblock %}

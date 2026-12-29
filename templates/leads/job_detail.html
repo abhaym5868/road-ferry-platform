@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}{{ job.job_code }}{% endblock %}
+{% block page_title %}{{ job.job_code }}{% endblock %}
+{% block content %}
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="rf-card">
+      <div class="rf-card-header"><span class="fw-semibold">Job Details</span><span class="rf-badge rf-badge-teal">{{ job.get_status_display }}</span></div>
+      <div class="rf-card-body small">
+        <dl class="row mb-0">
+          <dt class="col-sm-4 text-muted">Source Lead</dt><dd class="col-sm-8"><a href="{% url 'leads:detail' job.lead.pk %}">{{ job.lead.lead_code }}</a></dd>
+          <dt class="col-sm-4 text-muted">Pickup</dt><dd class="col-sm-8">{{ job.pickup_location }}</dd>
+          <dt class="col-sm-4 text-muted">Destination</dt><dd class="col-sm-8">{{ job.destination_location }}</dd>
+          <dt class="col-sm-4 text-muted">Goods & Vehicle</dt><dd class="col-sm-8">{{ job.goods_type }} · {{ job.vehicle_type }} ({{ job.load_quantity }} {{ job.load_unit }})</dd>
+          <dt class="col-sm-4 text-muted">Scheduled Date</dt><dd class="col-sm-8">{{ job.scheduled_date|date:"M d, Y" }}</dd>
+          <dt class="col-sm-4 text-muted">Assigned Rider</dt><dd class="col-sm-8">{{ job.assigned_rider.full_name|default:"Unassigned" }}</dd>
+          <dt class="col-sm-4 text-muted">Agreed Amount</dt><dd class="col-sm-8 tabular-nums">{% if job.agreed_amount %}₹ {{ job.agreed_amount }}{% else %}—{% endif %}</dd>
+          {% if job.special_instructions %}<dt class="col-sm-4 text-muted">Instructions</dt><dd class="col-sm-8">{{ job.special_instructions }}</dd>{% endif %}
+        </dl>
+      </div>
+    </div>
+  </div>
+  {% if form %}
+  <div class="col-lg-4">
+    <div class="rf-card">
+      <div class="rf-card-header"><span class="fw-semibold">Update Job</span></div>
+      <div class="rf-card-body">
+        <form method="post">
+          {% csrf_token %}
+          {% for field in form %}<div class="mb-3"><label class="form-label small fw-semibold">{{ field.label }}</label>{{ field }}</div>{% endfor %}
+          <button type="submit" class="btn btn-rf-primary w-100">Save Update</button>
+        </form>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

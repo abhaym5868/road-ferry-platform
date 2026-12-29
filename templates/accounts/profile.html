@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}My Profile{% endblock %}
+{% block page_title %}My Profile{% endblock %}
+{% block content %}
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="rf-card">
+      <div class="rf-card-header"><span class="fw-semibold">Account Details</span></div>
+      <div class="rf-card-body">
+        <div class="d-flex align-items-center gap-3 mb-4">
+          <span class="rf-avatar" style="width:52px;height:52px;font-size:1.1rem;">{{ user.get_initials }}</span>
+          <div>
+            <div class="fw-bold fs-5">{{ user.full_name }}</div>
+            <div class="text-muted small">{{ user.email }} · <span class="rf-badge rf-badge-teal">{{ user.get_role_display }}</span></div>
+          </div>
+        </div>
+        <dl class="row mb-0 small">
+          <dt class="col-sm-4 text-muted">Phone</dt>
+          <dd class="col-sm-8 d-flex align-items-center gap-2">
+            {{ user.phone }}
+            {% if user.phone_verified %}
+              <span class="rf-badge rf-badge-success"><i class="bi bi-patch-check"></i> Verified</span>
+            {% else %}
+              <span class="rf-badge rf-badge-warning">Unverified</span>
+              <a href="{% url 'accounts:verify_phone' %}" class="btn btn-sm btn-outline-primary py-0">Verify</a>
+            {% endif %}
+          </dd>
+          <dt class="col-sm-4 text-muted">Last Login IP</dt>
+          <dd class="col-sm-8">{{ user.last_login_ip|default:"—" }}</dd>
+          <dt class="col-sm-4 text-muted">Joined</dt>
+          <dd class="col-sm-8">{{ user.created_at|date:"M d, Y" }}</dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+  {% if profile %}
+  <div class="col-lg-6">
+    <div class="rf-card">
+      <div class="rf-card-header"><span class="fw-semibold">Rider Profile</span></div>
+      <div class="rf-card-body">
+        <dl class="row mb-0 small">
+          <dt class="col-sm-5 text-muted">Employee Code</dt><dd class="col-sm-7 fw-semibold">{{ profile.employee_code }}</dd>
+          <dt class="col-sm-5 text-muted">Vehicle Number</dt><dd class="col-sm-7">{{ profile.vehicle_number|default:"—" }}</dd>
+          <dt class="col-sm-5 text-muted">Vehicle Type</dt><dd class="col-sm-7">{{ profile.vehicle_type|default:"—" }}</dd>
+          <dt class="col-sm-5 text-muted">Home Zone</dt><dd class="col-sm-7">{{ profile.home_zone|default:"—" }}</dd>
+          <dt class="col-sm-5 text-muted">Emergency Contact</dt><dd class="col-sm-7">{{ profile.emergency_contact_name|default:"—" }} {{ profile.emergency_contact_phone }}</dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

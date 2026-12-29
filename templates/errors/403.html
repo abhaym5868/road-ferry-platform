@@ -1,0 +1,10 @@
+{% extends "auth_base.html" %}
+{% block title %}Access Denied{% endblock %}
+{% block content %}
+<div class="text-center py-2">
+  <div class="display-6 fw-bold text-danger mb-2">403</div>
+  <h1 class="h5 fw-bold">Access Denied</h1>
+  <p class="text-muted small mb-4">You don't have permission to access this Road Ferry resource.</p>
+  <a href="{% url 'dashboard:home' %}" class="btn btn-rf-primary">Return to Dashboard</a>
+</div>
+{% endblock %}

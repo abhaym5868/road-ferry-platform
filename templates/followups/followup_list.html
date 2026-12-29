@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Follow-ups{% endblock %}
+{% block page_title %}Follow-ups & Reminders{% endblock %}
+{% block topbar_actions %}
+<a href="{% url 'followups:create' %}" class="btn btn-sm btn-rf-primary"><i class="bi bi-plus-lg me-1"></i>Schedule Follow-up</a>
+{% endblock %}
+{% block content %}
+<ul class="nav nav-pills mb-3 gap-1">
+  <li class="nav-item"><a class="nav-link {% if view_mode == 'pending' %}active{% endif %}" href="?filter=pending">Pending</a></li>
+  <li class="nav-item"><a class="nav-link {% if view_mode == 'overdue' %}active bg-danger{% endif %}" href="?filter=overdue">Overdue</a></li>
+  <li class="nav-item"><a class="nav-link {% if view_mode == 'completed' %}active bg-success{% endif %}" href="?filter=completed">Completed</a></li>
+  <li class="nav-item"><a class="nav-link {% if view_mode == 'all' %}active{% endif %}" href="?filter=all">All</a></li>
+</ul>
+<div class="rf-card">
+  <div class="table-responsive">
+    <table class="table rf-table mb-0">
+      <thead><tr><th>Task</th><th>Channel</th><th>Due</th><th>Assigned</th><th>Priority</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+      {% for f in page_obj %}
+        <tr>
+          <td>
+            <div class="fw-semibold">{{ f.title }}</div>
+            <div class="small text-muted">{% if f.lead %}{{ f.lead.lead_code }}{% endif %} {% if f.client %}· {{ f.client.company_name }}{% endif %}</div>
+          </td>
+          <td class="small">{{ f.get_channel_display }}</td>
+          <td class="small tabular-nums {% if f.is_overdue %}text-danger fw-semibold{% endif %}">{{ f.due_at|date:"M d, Y H:i" }}</td>
+          <td class="small">{{ f.assigned_to.full_name }}</td>
+          <td><span class="rf-badge {% if f.priority == 'URGENT' %}rf-badge-danger{% elif f.priority == 'HIGH' %}rf-badge-warning{% else %}rf-badge-neutral{% endif %}">{{ f.get_priority_display }}</span></td>
+          <td>{% if f.is_overdue %}<span class="rf-badge rf-badge-danger">Overdue</span>{% else %}<span class="rf-badge {% if f.status == 'COMPLETED' %}rf-badge-success{% else %}rf-badge-info{% endif %}">{{ f.get_status_display }}</span>{% endif %}</td>
+          <td class="text-end">
+            {% if f.status == 'PENDING' %}
+            <form method="post" action="{% url 'followups:update' f.pk %}" class="d-inline">
+              {% csrf_token %}
+              <button type="submit" name="action" value="complete" class="btn btn-sm btn-outline-success">Done</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="7"><div class="rf-empty"><i class="bi bi-calendar-check"></i>No follow-ups in this view.</div></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% include "includes/pagination.html" %}
+{% endblock %}
