@@ -1,0 +1,73 @@
+services:
+  db:
+    image: mysql:8.0
+    restart: unless-stopped
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --sql-mode=STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-road_ferry}
+      MYSQL_USER: ${DB_USER:-road_ferry_app}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-road_ferry_dev_pw}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-road_ferry_root_dev_pw}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u$$MYSQL_USER -p$$MYSQL_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks:
+      - road_ferry_net
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - .env.example
+    environment:
+      DJANGO_ENV: local
+      DJANGO_SETTINGS_MODULE: config.settings.local
+      DJANGO_DEBUG: "True"
+      DJANGO_ALLOWED_HOSTS: "localhost,127.0.0.1,0.0.0.0"
+      CSRF_TRUSTED_ORIGINS: "http://localhost:8000,http://127.0.0.1:8000"
+      DB_ENGINE: django.db.backends.mysql
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_NAME: ${DB_NAME:-road_ferry}
+      DB_USER: ${DB_USER:-road_ferry_app}
+      DB_PASSWORD: ${DB_PASSWORD:-road_ferry_dev_pw}
+      WAIT_FOR_DB: "true"
+      RUN_MIGRATIONS: "true"
+      RUN_COLLECTSTATIC: "false"
+      STORAGE_BACKEND: local
+      OTP_DEBUG_SHOW_CODE: "True"
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/app
+      - private_media_data:/app/private_media
+    command: ["python", "manage.py", "runserver", "0.0.0.0:8000"]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8000/healthz/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - road_ferry_net
+
+volumes:
+  mysql_data:
+  private_media_data:
+
+networks:
+  road_ferry_net:
+    driver: bridge
