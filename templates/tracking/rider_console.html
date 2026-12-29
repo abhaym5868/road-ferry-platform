@@ -1,24 +1,27 @@
 {% extends "base.html" %}
 {% load static %}
 {% block title %}Online & GPS Tracker{% endblock %}
-{% block page_title %}Online Presence & GPS{% endblock %}
+{% block page_title %}Live GPS{% endblock %}
+{% block extra_css %}{% if active_session %}{% include "includes/map_css.html" %}{% endif %}{% endblock %}
 {% block content %}
 <div id="rf-tracker-root" {% if active_session %}data-session-id="{{ active_session.pk }}"{% endif %}>
-  <div class="rf-card mb-3">
+  <div class="rf-card mb-3 gps-control"><div class="shift-art" aria-hidden="true"></div>
     <div class="rf-card-body">
       <div class="d-flex align-items-center gap-3 mb-3">
         <div class="rf-status-orb {% if active_session %}online{% else %}offline{% endif %}">
           <i class="bi {% if active_session %}bi-broadcast{% else %}bi-geo-alt{% endif %}"></i>
         </div>
         <div>
-          <h2 class="h5 fw-bold mb-0">{% if active_session %}Online — Sharing Live GPS{% else %}Offline — Tracking Stopped{% endif %}</h2>
-          <div id="rf-tracker-status" class="small text-muted">
-            {% if active_session %}Active session #{{ active_session.pk }} started {{ active_session.started_at|timesince }} ago.{% else %}No location data is collected while offline or logged out.{% endif %}
+          <h2 class="h5 fw-bold mb-0">{% if active_session %}GPS session open{% else %}Ready to go live?{% endif %}</h2>
+          <div id="rf-tracker-status" role="status" class="small text-muted">
+            {% if active_session %}Active session #{{ active_session.pk }} started {{ active_session.started_at|timesince }} ago.{% else %}Share your location with dispatch while you work.{% endif %}
           </div>
         </div>
       </div>
 
       {% if active_session %}
+      <div class="map-stage my-3"><div id="rf-personal-map" aria-label="Your last accepted GPS point"></div><span class="map-message" id="personal-label">Waiting for location</span></div>
+      <p class="small">Keep this page open. Use Go offline to end this session.</p>
       <div class="row g-2 mb-3 text-center">
         <div class="col-4"><div class="p-2 bg-light rounded"><div class="small text-muted">Distance</div><div id="rf-metric-distance" class="fw-bold tabular-nums">{{ active_session.total_distance_km }} km</div></div></div>
         <div class="col-4"><div class="p-2 bg-light rounded"><div class="small text-muted">Accepted</div><div id="rf-metric-accepted" class="fw-bold tabular-nums text-success">{{ active_session.accepted_points_count }}</div></div></div>
@@ -29,16 +32,17 @@
         <i class="bi bi-stop-circle me-1"></i> Go Offline & Stop GPS Tracking
       </button>
       {% else %}
+      <p class="small">Keep this tracker open. Switching apps or locking your phone may interrupt updates. Your route is saved for review.</p>
       <div class="alert alert-light border small mb-3">
         <div class="form-check">
           <input class="form-check-input" type="checkbox" id="rf-gps-consent">
           <label class="form-check-label" for="rf-gps-consent">
-            I consent to sharing my device GPS location with Road Ferry operations strictly while this online session is active. Tracking stops automatically when I go offline or sign out.
+            I agree to share my GPS location with Road Ferry during this session. Going offline or signing out stops sharing.
           </label>
         </div>
       </div>
       <button type="button" id="rf-btn-go-online" class="btn btn-rf-primary w-100 py-2">
-        <i class="bi bi-broadcast me-1"></i> Go Online & Start GPS Session
+        <i class="bi bi-broadcast me-1"></i> Go live
       </button>
       {% endif %}
     </div>
@@ -69,5 +73,6 @@
 </div>
 {% endblock %}
 {% block extra_js %}
+{% if active_session %}{% include "includes/map_js.html" %}{% endif %}
 <script src="{% static 'js/rider_tracker.js' %}"></script>
 {% endblock %}

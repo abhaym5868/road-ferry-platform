@@ -1,18 +1,30 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}Operations Dashboard{% endblock %}
 {% block page_title %}Operations Dashboard{% endblock %}
-{% block page_subtitle %}<div class="small text-muted">Single-organization transportation overview</div>{% endblock %}
+{% block page_subtitle %}<div class="small text-muted">{% now "l, j F Y" %}</div>{% endblock %}
 {% block topbar_actions %}
 <a href="{% url 'leads:create' %}" class="btn btn-sm btn-rf-primary"><i class="bi bi-plus-lg me-1"></i>New Lead</a>
-<a href="{% url 'tracking:live_map' %}" class="btn btn-sm btn-outline-secondary d-none d-sm-inline-flex"><i class="bi bi-broadcast me-1"></i>Live Map</a>
+<a href="{% url 'tracking:live_map' %}" class="btn btn-sm btn-outline-secondary d-none d-sm-inline-flex"><i class="bi bi-broadcast me-1"></i>Live map</a>
 {% endblock %}
+{% block extra_css %}{% include "includes/map_css.html" %}{% endblock %}
 {% block content %}
-<div class="row g-3 mb-4">
+<section class="fleet-cover">
+  <div class="fleet-photo" role="img" aria-label="Road Ferry vehicle range at the depot"></div>
+  <div class="cover-text">
+    <h2>Today’s priorities</h2>
+    <div class="task-links">
+      <a href="{% url 'visits:list' %}?status=PENDING_REVIEW"><i class="bi bi-camera"></i> {{ kpis.pending_visits }} visit{{ kpis.pending_visits|pluralize }} to review <i class="bi bi-arrow-up-right"></i></a>
+      <a href="{% url 'followups:list' %}?filter=overdue"><i class="bi bi-clock"></i> {{ kpis.overdue_followups }} overdue follow-up{{ kpis.overdue_followups|pluralize }} <i class="bi bi-arrow-up-right"></i></a>
+    </div>
+  </div>
+</section>
+<div class="row g-3 mb-3 stat-row">
   <div class="col-6 col-xl-3">
     <div class="rf-card rf-kpi">
       <div>
-        <div class="rf-kpi-label">Riders Online</div>
-        <div class="rf-kpi-value tabular-nums">{{ kpis.online_riders }}<span class="fs-6 text-muted fw-normal"> / {{ kpis.total_riders }}</span></div>
+        <div class="rf-kpi-label">Open sessions</div>
+        <div class="rf-kpi-value tabular-nums"><span id="rf-session-count">{{ kpis.online_riders }}</span><span class="fs-6 text-muted fw-normal"> / {{ kpis.total_riders }}</span></div>
       </div>
       <div class="rf-kpi-icon bg-success bg-opacity-10 text-success"><i class="bi bi-broadcast"></i></div>
     </div>
@@ -49,38 +61,17 @@
   </div>
 </div>
 
-<div class="row g-3 mb-4">
-  <div class="col-6 col-md-3">
-    <a href="{% url 'visits:list' %}?status=PENDING_REVIEW" class="rf-card p-3 d-flex justify-content-between align-items-center text-decoration-none text-dark">
-      <div><div class="small text-muted fw-semibold">Visits Pending Review</div><div class="h4 mb-0 fw-bold tabular-nums">{{ kpis.pending_visits }}</div></div>
-      <i class="bi bi-camera fs-3 text-info"></i>
-    </a>
-  </div>
-  <div class="col-6 col-md-3">
-    <a href="{% url 'followups:list' %}?filter=overdue" class="rf-card p-3 d-flex justify-content-between align-items-center text-decoration-none text-dark">
-      <div><div class="small text-muted fw-semibold">Overdue Follow-ups</div><div class="h4 mb-0 fw-bold tabular-nums {% if kpis.overdue_followups %}text-danger{% endif %}">{{ kpis.overdue_followups }}</div></div>
-      <i class="bi bi-alarm fs-3 text-warning"></i>
-    </a>
-  </div>
-  <div class="col-6 col-md-3">
-    <a href="{% url 'clients:create' %}" class="rf-card p-3 d-flex justify-content-between align-items-center text-decoration-none text-dark">
-      <div><div class="small text-muted fw-semibold">Add Client</div><div class="small text-teal fw-semibold">Directory</div></div>
-      <i class="bi bi-building-add fs-3 text-secondary"></i>
-    </a>
-  </div>
-  <div class="col-6 col-md-3">
-    <a href="{% url 'accounts:rider_create' %}" class="rf-card p-3 d-flex justify-content-between align-items-center text-decoration-none text-dark">
-      <div><div class="small text-muted fw-semibold">Add Rider</div><div class="small fw-semibold">Team Roster</div></div>
-      <i class="bi bi-person-plus fs-3 text-secondary"></i>
-    </a>
-  </div>
+{% include "includes/fleet.html" with compact=True %}
+<div class="rf-tools mb-3">
+  <h2>Operations</h2>
+  <a href="{% url 'clients:create' %}"><i class="bi bi-plus-lg"></i> Add client</a>
+  <a href="{% url 'accounts:rider_create' %}"><i class="bi bi-plus-lg"></i> Add rider</a>
 </div>
-
 <div class="row g-3">
   <div class="col-lg-7">
     <div class="rf-card mb-3">
       <div class="rf-card-header">
-        <span class="fw-semibold">Recent Leads</span>
+        <span class="fw-semibold">Recent leads</span>
         <a href="{% url 'leads:list' %}" class="small text-decoration-none">View all</a>
       </div>
       <div class="table-responsive">
@@ -90,7 +81,7 @@
           {% for lead in recent_leads %}
             <tr>
               <td><a href="{% url 'leads:detail' lead.pk %}" class="fw-semibold text-decoration-none">{{ lead.title }}</a><div class="small text-muted tabular-nums">{{ lead.lead_code }}</div></td>
-              <td><span class="rf-badge rf-badge-info">{{ lead.get_status_display }}</span></td>
+              <td><span class="rf-badge {% if lead.get_status_display == "New" %}rf-badge-info{% elif lead.get_status_display == "Won" %}rf-badge-success{% else %}rf-badge-neutral{% endif %}">{{ lead.get_status_display }}</span></td>
               <td><span class="rf-badge {% if lead.priority == 'URGENT' %}rf-badge-danger{% elif lead.priority == 'HIGH' %}rf-badge-warning{% else %}rf-badge-neutral{% endif %}">{{ lead.get_priority_display }}</span></td>
               <td class="small">{{ lead.assigned_to.full_name|default:"Unassigned" }}</td>
             </tr>
@@ -104,7 +95,7 @@
 
     <div class="rf-card">
       <div class="rf-card-header">
-        <span class="fw-semibold">Recent Audit Activity</span>
+        <span class="fw-semibold">Recent activity</span>
         <a href="{% url 'audit:list' %}" class="small text-decoration-none">Audit log</a>
       </div>
       <div class="list-group list-group-flush small">
@@ -121,29 +112,9 @@
   </div>
 
   <div class="col-lg-5">
-    <div class="rf-card mb-3">
-      <div class="rf-card-header">
-        <span class="fw-semibold">Live Online Riders</span>
-        <a href="{% url 'tracking:live_map' %}" class="small text-decoration-none">Open map</a>
-      </div>
-      <div class="list-group list-group-flush">
-        {% for s in active_sessions %}
-        <a href="{% url 'tracking:route_playback' s.pk %}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
-          <div>
-            <div class="fw-semibold small d-flex align-items-center gap-2"><span class="rf-pulse-dot"></span>{{ s.rider.full_name }}</div>
-            <div class="text-muted" style="font-size:0.75rem;">Started {{ s.started_at|timesince }} ago · {{ s.total_distance_km }} km</div>
-          </div>
-          <i class="bi bi-chevron-right text-muted"></i>
-        </a>
-        {% empty %}
-        <div class="rf-empty py-4"><i class="bi bi-geo-alt"></i><div>No riders online right now.</div></div>
-        {% endfor %}
-      </div>
-    </div>
-
     <div class="rf-card">
       <div class="rf-card-header">
-        <span class="fw-semibold">Pending Visit Reviews</span>
+        <span class="fw-semibold">Pending visit reviews</span>
         <a href="{% url 'visits:list' %}?status=PENDING_REVIEW" class="small text-decoration-none">Queue</a>
       </div>
       <div class="list-group list-group-flush">
@@ -160,3 +131,4 @@
   </div>
 </div>
 {% endblock %}
+{% block extra_js %}{% include "includes/map_js.html" %}{% endblock %}

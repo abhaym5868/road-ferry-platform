@@ -1,0 +1,85 @@
+/* Road Ferry web identity. Keep status colours distinct from actions. */
+:root{
+ --rf-navy:#0b1523; --rf-coral:#fe724c; --rf-canvas:#fbfaf8; --rf-border:#ebe8e4;
+ --rf-teal:var(--rf-coral); --rf-teal-dark:#a63618; --rf-teal-soft:#fff0ea;
+ --rf-blue:#a63618; --rf-radius:18px; --rf-sidebar-w:238px;
+ --rf-shadow:0 3px 12px #0b152306;
+ --bs-link-color-rgb:161,52,23; --bs-link-hover-color-rgb:102,35,14;
+ --bs-body-color:var(--rf-navy); --bs-body-font-family:Inter,system-ui,sans-serif;
+}
+body{font-family:Inter,system-ui,sans-serif;color:var(--rf-navy);background:var(--rf-canvas)}
+.rf-sidebar{background:var(--rf-navy);padding:16px;scrollbar-color:#435162 transparent}
+.rf-brand{justify-content:center;margin-bottom:0;padding:0 0 14px}
+.rf-nav-label{color:#a1acbc;letter-spacing:.13em;font-size:10px;margin:17px 12px 8px;padding:0}
+.rf-nav-link{font-size:13px;min-height:39px;padding:9px 13px;border-radius:10px;color:#d4dae2}
+.rf-nav-link.active,.btn-rf-primary,.rf-avatar{background:var(--rf-coral);color:var(--rf-navy);font-weight:700;border-color:transparent}
+.rf-sidebar .text-secondary{color:#b5bfce!important}
+.btn{font-weight:600;border-radius:24px;padding:.65rem 1.15rem}
+.btn-sm{font-size:13px;padding:.53rem .95rem}
+.btn-rf-primary:is(:hover,:focus,:active){background:#ff8969;color:#0b1523;border-color:transparent}
+.btn-outline-secondary{border-color:#dddcd9;color:#283548}
+.btn-outline-secondary:hover{background:var(--rf-navy);color:white}
+:focus-visible,.form-control:focus,.form-select:focus{outline:3px solid #b63e1b;outline-offset:2px;box-shadow:none;border-color:white}
+.rf-topbar{padding:21px 3%;background:var(--rf-canvas);border:0;flex-wrap:wrap}
+.rf-topbar h1{font-size:clamp(21px,2vw,30px);letter-spacing:-.045em;font-weight:800!important}
+.rf-topbar .small{font-size:13px;margin-top:4px}
+.rf-content{padding:6px 3% 32px}
+.rf-card:has(.rf-table){overflow:clip}
+.rf-kpi{height:100%;align-items:flex-start;position:relative;padding:21px 19px}
+.rf-kpi-icon{position:absolute;right:15px;top:15px;width:35px;height:35px;font-size:17px;background:#ffede7!important;color:#a93616!important;border-radius:50%}
+.rf-kpi-label{letter-spacing:0;text-transform:none;font-size:13px;font-weight:600;color:#536072;padding-right:31px}
+.rf-kpi-value{font-size:32px;letter-spacing:-.04em;margin:13px 0 4px}
+.rf-kpi .small{font-size:12px}
+.rf-brief,.rf-tools,.rf-tasks{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.rf-brief{position:relative;background:var(--rf-coral);border-radius:20px;min-height:142px;padding:28px 3%;overflow:hidden}
+.rf-brief h2,.rf-tools h2{font-size:23px;letter-spacing:-.04em;font-weight:800;margin:0}
+.rf-brief h2{font-size:29px;margin-bottom:15px}
+.rf-brief>div:first-child{position:relative;z-index:1}
+.rf-brief a,.rf-tools a{font-size:13px;font-weight:600;color:var(--rf-navy);text-decoration:none}
+.rf-tasks a{border-bottom:1px solid #0b152370;padding-bottom:3px}
+.rf-tasks i{margin-left:6px}
+.rf-tools h2{margin-right:auto}
+.rf-tools a:hover,.rf-tasks a:hover{text-decoration:underline}
+.rf-truck{position:absolute;right:0;bottom:0;width:40%;max-width:450px;aspect-ratio:460/160;background:url('../brand/delivery.svg') center/contain no-repeat}
+.rf-truck img{position:absolute;width:26%;top:30%;left:31.6%}
+.rf-card-header{padding:18px 20px;letter-spacing:-.025em}
+.rf-card-header .fw-semibold{font-weight:700!important}
+.rf-card-header a{font-weight:600;font-size:12px;letter-spacing:0}
+.rf-table th{font-size:11px;background:#f8f7f5;letter-spacing:.04em}
+.rf-table td,.list-group-item{padding:15px 18px;border-color:#efede9}
+.rf-table td a{color:var(--rf-navy);font-size:14px}
+.rf-table td .text-muted,.list-group .text-muted{font-size:12px}
+.rf-badge{white-space:nowrap}
+.rf-badge-info{background:#fff0ea;color:#9f3417}
+.rf-tracking-banner{background:#152c40;flex-wrap:wrap;gap:8px}
+.rf-auth-bg{background:linear-gradient(115deg,var(--rf-navy) 51%,var(--rf-coral) 51%);height:auto}
+.rf-auth-card{border-radius:26px;box-shadow:0 24px 70px #0b152333}
+.rf-auth-card>div:first-child{justify-content:center}
+.rf-auth-card .form-control{padding:.8rem;border-radius:12px}
+.rf-phone-logo{padding:10px 16px 0}
+.rf-shift{background:var(--rf-navy);color:white}
+.rf-shift .text-muted{color:#c4cfde!important}
+.rf-shift .btn-outline-danger{color:#ffd2c6;border-color:#fea68f}
+.rf-mobile-nav a.active{color:var(--rf-teal-dark)}
+a.rf-card i{color:var(--rf-teal-dark)!important}
+@media(max-width:991px){
+ .rf-content{padding:8px 16px 92px}
+ .rf-topbar{padding:14px 16px;gap:10px}
+ .rf-topbar .btn{padding:8px 12px}
+ .rf-kpi{padding:16px}
+ .rf-kpi-icon{top:10px;right:10px;width:30px;height:30px}
+ .rf-shift .btn{width:100%}
+}
+@media(max-width:760px){
+ .rf-brief{padding:20px}
+ .rf-brief h2{font-size:24px}
+ .rf-truck{display:none}
+ .rf-tasks{gap:10px}
+ .rf-tools{gap:10px}
+ .rf-tools h2{font-size:18px}
+ .rf-tools a{font-size:12px}
+ .rf-auth-card{padding:24px}
+ .rf-kpi-label{font-size:12px}
+ .rf-kpi-value{font-size:26px}
+}
+@media(prefers-reduced-motion:reduce){.rf-pulse-dot{animation:none}.rf-sidebar{transition:none}}

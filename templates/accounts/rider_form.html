@@ -2,6 +2,7 @@
 {% block title %}{% if is_edit %}Edit Rider{% else %}Add Rider{% endif %}{% endblock %}
 {% block page_title %}{% if is_edit %}Edit Rider{% else %}Add New Rider{% endif %}{% endblock %}
 {% block content %}
+<datalist id="rf-types"><option value="Bike"><option value="Three-wheeler"><option value="Tata Ace"><option value="Bolero Pickup"><option value="Mini truck"><option value="Truck"><option value="Trailer"></datalist>
 <div class="rf-card" style="max-width:780px;">
   <div class="rf-card-body">
     <form method="post" novalidate data-loading-submit>
@@ -26,6 +27,7 @@
         <a href="{% url 'accounts:rider_list' %}" class="btn btn-outline-secondary">Cancel</a>
       </div>
     </form>
+    <script>document.querySelector('[name="vehicle_type"]')?.setAttribute("list","rf-types")</script>
   </div>
 </div>
 {% endblock %}

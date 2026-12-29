@@ -1,35 +1,10 @@
 {% extends "base.html" %}
-{% load static %}
-{% block title %}Live Rider Map{% endblock %}
-{% block page_title %}Live Rider Map{% endblock %}
-{% block page_subtitle %}<div class="small text-muted">Active online sessions only · <span id="rf-map-updated">Loading...</span></div>{% endblock %}
-{% block topbar_actions %}
-<button type="button" id="rf-refresh-map" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-clockwise me-1"></i>Refresh</button>
-{% endblock %}
-{% block extra_css %}
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
-{% endblock %}
+{% block title %}Live fleet map{% endblock %}
+{% block page_title %}Live fleet map{% endblock %}
+{% block page_subtitle %}<div class="small text-muted">Open rider sessions · Refreshes every 8 seconds</div>{% endblock %}
+{% block topbar_actions %}<a href="{% url 'tracking:session_list' %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-clock-history me-1"></i> Route history</a>{% endblock %}
+{% block extra_css %}{% include "includes/map_css.html" %}{% endblock %}
 {% block content %}
-<div class="row g-3">
-  <div class="col-lg-8">
-    <div class="rf-card overflow-hidden">
-      <div id="rf-live-map" class="rf-map" aria-label="Live map of online Road Ferry riders"></div>
-    </div>
-  </div>
-  <div class="col-lg-4">
-    <div class="rf-card h-100">
-      <div class="rf-card-header">
-        <span class="fw-semibold">Online Riders</span>
-        <span id="rf-online-count" class="rf-badge rf-badge-success tabular-nums">{{ active_sessions|length }}</span>
-      </div>
-      <div id="rf-live-riders-list" style="max-height:465px;overflow-y:auto;">
-        <div class="rf-empty py-4">Loading live rider telemetry...</div>
-      </div>
-    </div>
-  </div>
-</div>
+{% include "includes/fleet.html" %}
 {% endblock %}
-{% block extra_js %}
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-<script src="{% static 'js/live_map.js' %}"></script>
-{% endblock %}
+{% block extra_js %}{% include "includes/map_js.html" %}{% endblock %}

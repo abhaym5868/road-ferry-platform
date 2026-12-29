@@ -6,7 +6,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (!sessionId) return;
 
   const map = L.map(mapEl).setView([20.5937, 78.9629], 5);
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
     maxZoom: 19,
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
   }).addTo(map);
@@ -28,7 +28,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (!replayMarker) {
       replayMarker = L.circleMarker([p.lat, p.lng], {
         radius: 9,
-        fillColor: "#2563eb",
+        fillColor: "#d94d26",
         color: "#ffffff",
         weight: 3,
         fillOpacity: 1,

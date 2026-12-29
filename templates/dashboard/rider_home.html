@@ -1,23 +1,23 @@
 {% extends "base.html" %}
 {% block title %}Rider Home{% endblock %}
 {% block page_title %}Welcome, {{ user.get_short_name }}{% endblock %}
-{% block page_subtitle %}<div class="small text-muted">Field rider workspace</div>{% endblock %}
+{% block page_subtitle %}<div class="small text-muted">{% now "l, j F Y" %}</div>{% endblock %}
 {% block content %}
-<div class="rf-card mb-3">
+<div class="rf-card rf-shift mb-3"><div class="shift-art" aria-hidden="true"></div>
   <div class="rf-card-body d-flex align-items-center justify-content-between flex-wrap gap-3">
     <div class="d-flex align-items-center gap-3">
       <div class="rf-status-orb {% if active_session %}online{% else %}offline{% endif %}">
         <i class="bi {% if active_session %}bi-broadcast{% else %}bi-power{% endif %}"></i>
       </div>
       <div>
-        <div class="fw-bold fs-5">{% if active_session %}You are Online{% else %}You are Offline{% endif %}</div>
+        <div class="fw-bold fs-5">{% if active_session %}Session open{% else %}You’re offline{% endif %}</div>
         <div class="small text-muted">
-          {% if active_session %}GPS sharing active · {{ active_session.total_distance_km }} km logged this session{% else %}Location is NOT being collected while offline.{% endif %}
+          {% if active_session %}Distance · {{ active_session.total_distance_km }} km logged this session{% else %}Location sharing is off.{% endif %}
         </div>
       </div>
     </div>
     <a href="{% url 'tracking:rider_console' %}" class="btn {% if active_session %}btn-outline-danger{% else %}btn-rf-primary{% endif %}">
-      {% if active_session %}Manage / Go Offline{% else %}Go Online & Share GPS{% endif %}
+      {% if active_session %}Manage / Go Offline{% else %}Go live <i class="bi bi-arrow-right ms-1"></i>{% endif %}
     </a>
   </div>
 </div>

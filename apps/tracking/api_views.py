@@ -62,7 +62,7 @@ class StartSessionAPIView(APIView):
     permission_classes = [IsRiderRole]
 
     def post(self, request):
-        consent = bool(request.data.get("consent_granted", False))
+        consent = request.data.get("consent_granted") is True
         try:
             session = start_rider_session(rider=request.user, consent_granted=consent, request=request)
         except TrackingError as exc:
@@ -146,7 +146,7 @@ class LiveRidersAPIView(APIView):
             seconds=getattr(settings, "GPS_STALE_THRESHOLD_SECONDS", 120)
         )
         sessions = RiderSession.objects.select_related("rider", "rider__rider_profile").filter(
-            status=RiderSession.Status.ACTIVE
+            status=RiderSession.Status.ACTIVE, rider__is_active=True
         )
         riders = []
         for s in sessions:
@@ -161,6 +161,7 @@ class LiveRidersAPIView(APIView):
                     "rider_phone": s.rider.phone,
                     "employee_code": profile.employee_code if profile else "",
                     "vehicle_number": profile.vehicle_number if profile else "",
+                    "vehicle_type": profile.vehicle_type if profile else "",
                     "started_at": s.started_at.isoformat(),
                     "last_recorded_at": s.last_recorded_at.isoformat() if s.last_recorded_at else None,
                     "latitude": float(s.last_latitude) if has_coords else None,
@@ -171,7 +172,7 @@ class LiveRidersAPIView(APIView):
                     "accepted_points_count": s.accepted_points_count,
                 }
             )
-        return Response({"count": len(riders), "riders": riders})
+        return Response({"count": len(riders), "riders": riders}, headers={"Cache-Control": "private, no-store"})
 
 
 class SessionRouteAPIView(APIView):
