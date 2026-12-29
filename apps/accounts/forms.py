@@ -2,7 +2,7 @@ from django import forms
 from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
 
-from .models import OrganizationSettings, RiderProfile, User
+from .models import OrganizationSettings, RiderProfile, User, phone_validator
 
 
 class StyledFormMixin:
@@ -43,6 +43,70 @@ class EmailLoginForm(StyledFormMixin, forms.Form):
             if not user.is_active:
                 raise forms.ValidationError("This account has been deactivated.")
             self.user_cache = user
+        return cleaned
+
+
+class RiderSignupForm(StyledFormMixin, forms.Form):
+    """Self-registration form for Riders only (never accepts role/privilege fields)."""
+
+    full_name = forms.CharField(
+        max_length=150,
+        widget=forms.TextInput(attrs={"placeholder": "Full name", "autocomplete": "name"}),
+    )
+    email = forms.EmailField(
+        widget=forms.EmailInput(attrs={"placeholder": "you@example.com", "autocomplete": "email"}),
+    )
+    phone = forms.CharField(
+        max_length=20,
+        validators=[phone_validator],
+        help_text="Format: +919876543210",
+        widget=forms.TextInput(attrs={"placeholder": "+919876543210", "autocomplete": "tel"}),
+    )
+    vehicle_type = forms.CharField(
+        max_length=64,
+        required=False,
+        widget=forms.TextInput(attrs={"placeholder": "e.g. Bike, Tata Ace, Bolero Pickup"}),
+    )
+    vehicle_number = forms.CharField(
+        max_length=32,
+        required=False,
+        widget=forms.TextInput(attrs={"placeholder": "e.g. GJ05AB1234"}),
+    )
+    password1 = forms.CharField(
+        label="Password",
+        help_text="Minimum 10 characters.",
+        widget=forms.PasswordInput(attrs={"placeholder": "Create a strong password", "autocomplete": "new-password"}),
+    )
+    password2 = forms.CharField(
+        label="Confirm Password",
+        widget=forms.PasswordInput(attrs={"placeholder": "Re-enter password", "autocomplete": "new-password"}),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._apply_bootstrap()
+
+    def clean_email(self):
+        email = self.cleaned_data["email"].strip().lower()
+        if User.objects.filter(email=email).exists():
+            raise forms.ValidationError("An account with this email already exists.")
+        return email
+
+    def clean_phone(self):
+        phone = self.cleaned_data["phone"].strip()
+        if User.objects.filter(phone=phone).exists():
+            raise forms.ValidationError("An account with this phone number already exists.")
+        return phone
+
+    def clean(self):
+        cleaned = super().clean()
+        p1 = cleaned.get("password1")
+        p2 = cleaned.get("password2")
+        if p1 and p2:
+            if p1 != p2:
+                self.add_error("password2", "Passwords do not match.")
+            else:
+                validate_password(p1)
         return cleaned
 
 

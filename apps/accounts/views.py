@@ -1,3 +1,5 @@
+import secrets
+
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import login, logout
@@ -6,13 +8,21 @@ from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 
-from apps.audit.services import log_audit_event
+from apps.audit.models import Notification
+from apps.audit.services import log_audit_event, notify_user
 from apps.core.permissions import admin_required
 from apps.core.rate_limit import get_client_ip, is_rate_limited
 from apps.tracking.models import RiderSession
 from apps.tracking.services import stop_rider_session
 
-from .forms import EmailLoginForm, OrganizationSettingsForm, OTPVerifyForm, RiderCreateForm, RiderEditForm
+from .forms import (
+    EmailLoginForm,
+    OrganizationSettingsForm,
+    OTPVerifyForm,
+    RiderCreateForm,
+    RiderEditForm,
+    RiderSignupForm,
+)
 from .models import OrganizationSettings, PhoneVerificationOTP, RiderProfile, User
 from .services import OTPError, issue_phone_otp, verify_phone_otp
 
@@ -60,6 +70,80 @@ def login_view(request):
             )
 
     return render(request, "accounts/login.html", {"form": form})
+
+
+def _generate_rider_employee_code() -> str:
+    for _ in range(10):
+        code = f"RF-R-{secrets.token_hex(3).upper()}"
+        if not RiderProfile.objects.filter(employee_code=code).exists():
+            return code
+    return f"RF-R-{secrets.token_hex(5).upper()}"
+
+
+def signup_view(request):
+    """Public self-registration strictly creating RIDER accounts (never ADMIN)."""
+    if request.user.is_authenticated:
+        return redirect("dashboard:home")
+
+    form = RiderSignupForm(request.POST or None)
+    if request.method == "POST":
+        client_ip = get_client_ip(request)
+        rate_limit = getattr(settings, "AUTH_RATE_LIMIT_PER_MINUTE", 10)
+        if is_rate_limited(f"signup:{client_ip}", limit=rate_limit, window_seconds=60):
+            messages.error(request, "Too many sign-up attempts. Please wait a minute and try again.")
+            log_audit_event(
+                action="SIGNUP_RATE_LIMITED",
+                request=request,
+                description=f"Rate-limited sign-up attempts from {client_ip}.",
+            )
+            return render(request, "accounts/signup.html", {"form": form}, status=429)
+
+        if form.is_valid():
+            d = form.cleaned_data
+            with transaction.atomic():
+                # Strictly enforce least-privilege RIDER role regardless of POST payload
+                user = User.objects.create_user(
+                    email=d["email"],
+                    password=d["password1"],
+                    full_name=d["full_name"],
+                    phone=d["phone"],
+                    role=User.Role.RIDER,
+                    is_staff=False,
+                    is_superuser=False,
+                )
+                emp_code = _generate_rider_employee_code()
+                RiderProfile.objects.create(
+                    user=user,
+                    employee_code=emp_code,
+                    vehicle_type=(d.get("vehicle_type") or "").strip(),
+                    vehicle_number=(d.get("vehicle_number") or "").strip().upper(),
+                )
+                user.last_login_ip = client_ip if client_ip != "unknown" else None
+                user.save(update_fields=["last_login_ip", "updated_at"])
+                log_audit_event(
+                    action="SIGNUP_SUCCESS",
+                    actor=user,
+                    request=request,
+                    target_type="User",
+                    target_id=user.pk,
+                    description=f"New rider self-registered: {user.email} ({emp_code}).",
+                )
+                for admin_user in User.objects.filter(role=User.Role.ADMIN, is_active=True):
+                    notify_user(
+                        recipient=admin_user,
+                        title=f"New Rider Signed Up: {user.full_name}",
+                        message=f"{user.email} ({emp_code}) created a rider account.",
+                        notification_type=Notification.Type.SYSTEM,
+                        link_url=f"/accounts/riders/{user.pk}/edit/",
+                    )
+            login(request, user)
+            messages.success(
+                request,
+                "Welcome to Road Ferry! Your rider account is ready. Please verify your phone number from your profile.",
+            )
+            return redirect("dashboard:home")
+
+    return render(request, "accounts/signup.html", {"form": form})
 
 
 @login_required

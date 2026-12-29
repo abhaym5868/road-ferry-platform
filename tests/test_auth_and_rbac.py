@@ -125,3 +125,52 @@ class AuthAndRBACTests(TestCase):
             follow=True,
         )
         self.assertEqual(resp_post.status_code, 200)
+
+    def test_login_page_shows_signup_link_and_signup_creates_rider_only(self):
+        login_resp = self.client.get(reverse("accounts:login"))
+        self.assertContains(login_resp, reverse("accounts:signup"))
+        self.assertContains(login_resp, "Sign up")
+
+        signup_get = self.client.get(reverse("accounts:signup"))
+        self.assertEqual(signup_get.status_code, 200)
+
+        # Even if a client attempts to inject admin/staff flags, self-signup MUST stay RIDER
+        resp = self.client.post(
+            reverse("accounts:signup"),
+            {
+                "full_name": "New Field Rider",
+                "email": "newrider@roadferry.test",
+                "phone": "+919900000099",
+                "vehicle_type": "Tata Ace",
+                "vehicle_number": "gj05ab1234",
+                "password1": "StrongSignupPass!2026",
+                "password2": "StrongSignupPass!2026",
+                "role": "ADMIN",
+                "is_staff": "true",
+                "is_superuser": "true",
+            },
+            follow=True,
+        )
+        self.assertEqual(resp.status_code, 200)
+        new_user = User.objects.get(email="newrider@roadferry.test")
+        self.assertEqual(new_user.role, User.Role.RIDER)
+        self.assertFalse(new_user.is_staff)
+        self.assertFalse(new_user.is_superuser)
+        self.assertFalse(new_user.phone_verified)
+        self.assertTrue(RiderProfile.objects.filter(user=new_user, vehicle_number="GJ05AB1234").exists())
+        self.assertTrue(AuditEvent.objects.filter(action="SIGNUP_SUCCESS", actor=new_user).exists())
+
+    def test_signup_rejects_duplicate_email_and_mismatched_passwords(self):
+        dup = self.client.post(
+            reverse("accounts:signup"),
+            {
+                "full_name": "Dup Rider",
+                "email": "rider1@roadferry.test",
+                "phone": "+919900000088",
+                "password1": "StrongSignupPass!2026",
+                "password2": "MismatchPass!2026",
+            },
+        )
+        self.assertEqual(dup.status_code, 200)
+        self.assertContains(dup, "already exists")
+        self.assertContains(dup, "do not match")
