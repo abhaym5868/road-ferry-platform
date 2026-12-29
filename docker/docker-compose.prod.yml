@@ -1,0 +1,25 @@
+services:
+  web:
+    image: ${APP_IMAGE:?APP_IMAGE must be set}
+    restart: unless-stopped
+    env_file:
+      - ${ENV_FILE:-/etc/road-ferry/app.env}
+    environment:
+      RUN_MIGRATIONS: "false"
+      RUN_COLLECTSTATIC: "true"
+      WAIT_FOR_DB: "false"
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8000/readyz/ || exit 1"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: ${AWS_REGION:-ap-south-1}
+        awslogs-group: ${CLOUDWATCH_LOG_GROUP:-/road-ferry/application}
+        awslogs-stream: ${DEPLOY_ENV:-production}-web
+        awslogs-create-group: "true"

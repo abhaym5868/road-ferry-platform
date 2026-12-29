@@ -1,0 +1,56 @@
+name: Deploy Staging (AWS EC2 via SSM)
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "GHCR image tag to deploy (e.g. sha-abc1234 or develop)"
+        required: true
+        type: string
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy-staging:
+    name: Deploy to Staging EC2
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+      url: ${{ vars.STAGING_APP_URL }}
+
+    steps:
+      - name: Validate input tag
+        env:
+          IMAGE_TAG: ${{ inputs.image_tag }}
+        run: |
+          if [[ ! "$IMAGE_TAG" =~ ^[a-zA-Z0-9._-]+$ ]]; then
+            echo "Invalid image tag format." >&2
+            exit 1
+          fi
+
+      - name: Configure AWS credentials via OIDC (no static keys)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Trigger EC2 deployment via AWS Systems Manager
+        env:
+          INSTANCE_ID: ${{ secrets.EC2_INSTANCE_ID }}
+          IMAGE_REPO: ghcr.io/${{ github.repository_owner }}/road-ferry-platform
+          IMAGE_TAG: ${{ inputs.image_tag }}
+          DEPLOY_DIR: ${{ vars.EC2_DEPLOY_DIR || '/opt/road-ferry' }}
+        run: |
+          aws ssm send-command \
+            --instance-ids "$INSTANCE_ID" \
+            --document-name "AWS-RunShellScript" \
+            --comment "Deploy Road Ferry staging tag ${IMAGE_TAG}" \
+            --parameters "commands=[\"bash ${DEPLOY_DIR}/deploy/scripts/deploy_ec2.sh staging ${IMAGE_REPO}:${IMAGE_TAG}\"]" \
+            --output text \
+            --query "Command.CommandId" > command_id.txt
+          CMD_ID=$(cat command_id.txt)
+          echo "Waiting for SSM command ${CMD_ID}..."
+          aws ssm wait command-executed --command-id "$CMD_ID" --instance-id "$INSTANCE_ID"
+          aws ssm get-command-invocation --command-id "$CMD_ID" --instance-id "$INSTANCE_ID" --query "StandardOutputContent" --output text
