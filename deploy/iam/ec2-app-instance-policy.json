@@ -1,0 +1,52 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "PrivateS3SelfieEvidenceList",
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::<PRIVATE_MEDIA_BUCKET>",
+      "Condition": {
+        "StringLike": {
+          "s3:prefix": [
+            "private/*"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "PrivateS3SelfieEvidenceObjects",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject",
+        "s3:PutObject",
+        "s3:DeleteObject"
+      ],
+      "Resource": "arn:aws:s3:::<PRIVATE_MEDIA_BUCKET>/private/*"
+    },
+    {
+      "Sid": "CloudWatchLogsWriteRoadFerryOnly",
+      "Effect": "Allow",
+      "Action": [
+        "logs:CreateLogGroup",
+        "logs:CreateLogStream",
+        "logs:PutLogEvents",
+        "logs:DescribeLogStreams"
+      ],
+      "Resource": [
+        "arn:aws:logs:ap-south-1:<ACCOUNT_ID>:log-group:/road-ferry/*",
+        "arn:aws:logs:ap-south-1:<ACCOUNT_ID>:log-group:/road-ferry/*:*"
+      ]
+    },
+    {
+      "Sid": "ReadAppSecretsFromSSMParameterStore",
+      "Effect": "Allow",
+      "Action": [
+        "ssm:GetParameter",
+        "ssm:GetParameters",
+        "ssm:GetParametersByPath"
+      ],
+      "Resource": "arn:aws:ssm:ap-south-1:<ACCOUNT_ID>:parameter/road-ferry/*"
+    }
+  ]
+}
