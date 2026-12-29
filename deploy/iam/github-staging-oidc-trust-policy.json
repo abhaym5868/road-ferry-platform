@@ -2,7 +2,7 @@
   "Version": "2012-10-17",
   "Statement": [
     {
-      "Sid": "GitHubActionsOIDCStagingAndProduction",
+      "Sid": "GitHubActionsOIDCStagingOnly",
       "Effect": "Allow",
       "Principal": {
         "Federated": "arn:aws:iam::<ACCOUNT_ID>:oidc-provider/token.actions.githubusercontent.com"
@@ -11,10 +11,7 @@
       "Condition": {
         "StringEquals": {
           "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-          "token.actions.githubusercontent.com:sub": [
-            "repo:Road-Ferry/road-ferry-platform:environment:staging",
-            "repo:Road-Ferry/road-ferry-platform:environment:production"
-          ]
+          "token.actions.githubusercontent.com:sub": "repo:Road-Ferry/road-ferry-platform:environment:staging"
         }
       }
     }

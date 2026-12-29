@@ -1,107 +1,113 @@
 # Phase One — Secure IAM Configuration (Road Ferry)
 
-> **Status:** Policy templates prepared. **Do NOT create AWS resources or attach policies until explicitly approved.**
-> **Region:** `ap-south-1` (Mumbai) · **CLI Profile:** `road-ferry` · **Repo:** `Road-Ferry/road-ferry-platform`
+> **Status:** Local configuration files prepared & validated. **Zero AWS resources have been created.**
+> **Region:** `ap-south-1` (Mumbai) · **Repo:** `Road-Ferry/road-ferry-platform`
+> **Budget Guardrail:** AWS Free Plan (\$100 credits, expires **June 29, 2027**) · Target monthly spend: **< \$15/month**
+> **Hard Rules:** No AWS Organizations, no Free Plan upgrade, no root CLI credentials, no permanent GitHub AWS keys, no billable infrastructure created during Phase One.
 
-## 1. Root Account Hardening (One-Time, Console Only)
+---
 
-1. Confirm Root user has **MFA enabled** (hardware key or authenticator app).
-2. Confirm Root user has **zero active IAM access keys**.
-3. Log out Root CLI sessions (already completed).
-4. Set a **strong password policy** under IAM → Account Settings.
-5. Configure **AWS Budgets** alerts immediately to protect your \$100 Free Plan credits (expires June 29, 2027):
-   - \$10 warning (10%)
-   - \$25 warning (25%)
-   - \$50 warning (50%)
-   - \$80 critical (80%)
+## Architecture Summary (Two Identities + Three Roles)
 
-## 2. Create Non-Root Admin Identity (Console One-Time Step)
+| Principal | Purpose | Permissions |
+|---|---|---|
+| `road-ferry-admin` *(human bootstrap only)* | One-time IAM / initial bootstrap setup | MFA required (`mfa-enforcement-policy.json`). **NOT** used by AI agent or everyday CLI. |
+| `road-ferry-dev` *(CLI profile `road-ferry` + AWS MCP)* | Everyday development & read-only/budget inspection | MFA required + `RoadFerryDevPolicy` (`road-ferry-dev-policy.json`). **NO** `AdministratorAccess`, **NO** `PowerUserAccess`, **NO** prod secret reads, **NO** IAM mutations, **NO** billable create/delete actions. |
+| `RoadFerryStagingDeployRole` | GitHub Actions OIDC (`staging` environment only) | `ssm:SendCommand` only on `ap-south-1` EC2 tagged `Project=road-ferry` + `Environment=staging`. |
+| `RoadFerryProductionDeployRole` | GitHub Actions OIDC (`production` environment — **manual approval required**) | `ssm:SendCommand` only on `ap-south-1` EC2 tagged `Project=road-ferry` + `Environment=production`. |
+| `RoadFerryEC2AppRole` (`RoadFerryEC2AppProfile`) | EC2 runtime instance role | `AmazonSSMManagedInstanceCore` + private S3 `private/*` + CloudWatch Logs `/road-ferry/*` + SSM Parameter Store read-only `/road-ferry/*`. |
 
-Prefer **IAM Identity Center (SSO)** if enabled, or create a single dedicated IAM user:
+---
 
-1. Create IAM Group `RoadFerryAdmins` and attach:
-   - `AdministratorAccess` (for initial bootstrap only; narrow later if desired)
-   - `mfa-enforcement-policy.json` (blocks actions unless MFA is present)
-2. Create IAM User `road-ferry-admin` inside `RoadFerryAdmins`.
-3. Enable MFA on `road-ferry-admin`.
-4. **Replace the `road-ferry` CLI profile** so it no longer references `:root`:
+## Step-by-Step AWS Console Guide (Begin Here)
+
+### Step A — Verify Root Hardening & Budget Alerts (One-Time, Root Console Only)
+1. Sign into the AWS Console as Root (only for this one-time check).
+2. Open **IAM → Security credentials** and verify:
+   - Root MFA device is **Active**.
+   - Root **Access keys** count is **0** (delete any if present).
+3. Open **Billing & Cost Management → Budgets → Create budget** (free alerts):
+   - Monthly cost budget: **\$15.00** with email alerts at **50% (\$7.50)**, **80% (\$12.00)**, and **100% (\$15.00)** forecasted & actual.
+   - Optional credit-burn check: keep total usage well under **\$15/mo** across the Free Plan window.
+4. Open **IAM → Account settings** and confirm a strong password policy (min 14 chars, upper/lower/number/symbol, prevent reuse).
+
+### Step B — Create MFA Enforcement Policy (Console)
+1. Open **IAM → Policies → Create policy → JSON**.
+2. Paste contents of `deploy/iam/mfa-enforcement-policy.json`.
+3. Name it `RoadFerryMFAEnforcementPolicy` and click **Create policy**.
+
+### Step C — Create Bootstrap Admin Identity (`road-ferry-admin`) — Separate from AI/Dev
+1. Open **IAM → User groups → Create group**:
+   - Name: `RoadFerryBootstrapAdmins`
+   - Attach: `AdministratorAccess` **AND** `RoadFerryMFAEnforcementPolicy`.
+2. Open **IAM → Users → Create user**:
+   - Name: `road-ferry-admin`
+   - Enable AWS Management Console access (custom strong password; require reset if preferred).
+   - Add to group `RoadFerryBootstrapAdmins`.
+3. Sign out of Root, sign into Console as `road-ferry-admin`.
+4. Open **IAM → Users → `road-ferry-admin` → Security credentials → Assign MFA device** (Authenticator app / Passkey).
+5. Sign out and sign back in as `road-ferry-admin` so MFA is active on the session.
+
+### Step D — Create Everyday Development & AWS MCP Identity (`road-ferry-dev`)
+1. Stay signed in as `road-ferry-admin` (with MFA).
+2. Open **IAM → Policies → Create policy → JSON**:
+   - Paste contents of `deploy/iam/road-ferry-dev-policy.json` (replace `<ACCOUNT_ID>` with your 12-digit account ID).
+   - Name: `RoadFerryDevPolicy`.
+   - Confirm **neither** `AdministratorAccess` **nor** `PowerUserAccess` is attached!
+3. Open **IAM → Users → Create user**:
+   - Name: `road-ferry-dev`
+   - Enable AWS Management Console access (custom strong password).
+   - Attach directly (or via group `RoadFerryDevelopers`):
+     - `RoadFerryDevPolicy`
+     - `RoadFerryMFAEnforcementPolicy`
+4. Sign in as `road-ferry-dev`, open **Security credentials → Assign MFA device**, and complete MFA activation.
+
+### Step E — Re-Authenticate Local CLI Profiles (Non-Root!)
+1. Remove the old cached root `login_session` line under `[profile road-ferry]` in `~/.aws/config` (leave `region = ap-south-1`).
+2. Authenticate the everyday profile as `road-ferry-dev`:
    ```bash
-   # Sign in with the NON-ROOT IAM user (preferred AWS CLI v2.44+ browser login):
-   aws login --profile road-ferry --region ap-south-1
-   # Verify caller identity shows user/road-ferry-admin (NOT :root!):
-   aws sts get-caller-identity --profile road-ferry --region ap-south-1
+   /Users/abhay/.local/bin/aws login --profile road-ferry --region ap-south-1
+   /Users/abhay/.local/bin/aws sts get-caller-identity --profile road-ferry --region ap-south-1
    ```
-   *(If `aws login` keeps the cached root ARN, remove the `login_session` line under `[profile road-ferry]` in `~/.aws/config` first, then run `aws login --profile road-ferry --region ap-south-1`.)*
+   Confirm `Arn` ends with `:user/road-ferry-dev` (NOT `:root`!).
+3. Authenticate a separate short-lived bootstrap profile when creating approved IAM roles:
+   ```bash
+   /Users/abhay/.local/bin/aws login --profile road-ferry-admin --region ap-south-1
+   /Users/abhay/.local/bin/aws sts get-caller-identity --profile road-ferry-admin --region ap-south-1
+   ```
+   Log out `road-ferry-admin` after Phase One bootstrap finishes!
 
-## 3. Role & Policy Templates Included Here
+### Step F — Dry-Run & Apply Phase One IAM Roles (ONLY After Explicit Approval)
+1. First run the safe **dry-run**:
+   ```bash
+   bash deploy/iam/bootstrap-iam.sh --profile road-ferry-admin --bucket road-ferry-private-media-placeholder
+   ```
+2. Review output carefully. Only after explicit approval, run with `--apply`:
+   ```bash
+   bash deploy/iam/bootstrap-iam.sh --profile road-ferry-admin --bucket road-ferry-private-media-placeholder --apply
+   ```
 
-| File | Purpose |
-|---|---|
-| `mfa-enforcement-policy.json` | Requires MFA before IAM users can perform API/console actions |
-| `github-oidc-trust-policy.json` | Trust policy allowing **only** GitHub Actions environments `staging` and `production` in `Road-Ferry/road-ferry-platform` to assume the deploy role via OIDC (no static AWS keys!) |
-| `github-deploy-policy.json` | Least-privilege deploy permissions: `ssm:SendCommand` only on EC2 instances tagged `Project=road-ferry` in `ap-south-1` using `AWS-RunShellScript` |
-| `ec2-app-instance-trust-policy.json` | EC2 service trust policy for the application host role |
-| `ec2-app-instance-policy.json` | Least-privilege runtime permissions: private S3 prefix `private/*`, CloudWatch Logs `/road-ferry/*`, and SSM Parameter Store read-only under `/road-ferry/*` |
+---
 
-Also attach the AWS-managed policy `AmazonSSMManagedInstanceCore` to the EC2 instance role so SSM Session Manager & deployment work without exposing SSH port 22.
+## GitHub Environment Secrets to Set After Role Creation
 
-## 4. Exact Provisioning Commands (Run ONLY After Approval)
+- **Environment `staging`** (`Settings → Environments → staging`):
+  - Secret `AWS_STAGING_DEPLOY_ROLE_ARN` = `arn:aws:iam::<ACCOUNT_ID>:role/RoadFerryStagingDeployRole`
+  - Var `AWS_REGION` = `ap-south-1`
+- **Environment `production`** (`Settings → Environments → production` — enable **Required reviewers** for mandatory manual approval!):
+  - Secret `AWS_PRODUCTION_DEPLOY_ROLE_ARN` = `arn:aws:iam::<ACCOUNT_ID>:role/RoadFerryProductionDeployRole`
+  - Var `AWS_REGION` = `ap-south-1`
 
-Replace `<ACCOUNT_ID>` and `<PRIVATE_MEDIA_BUCKET>` in a temporary copy (do NOT commit real account IDs/bucket names if the repo is public).
+---
 
-```bash
-# 1. Create GitHub Actions OIDC provider (once per AWS account)
-aws iam create-open-id-connect-provider \
-  --url https://token.actions.githubusercontent.com \
-  --client-id-list sts.amazonaws.com \
-  --profile road-ferry
+## Verification Checklist (Do Not Mark Complete Until Checked!)
 
-# 2. Create GitHub Deploy Role + attach least-privilege policy
-aws iam create-role \
-  --role-name RoadFerryGitHubDeployRole \
-  --assume-role-policy-document file:///tmp/rf-iam/github-oidc-trust-policy.json \
-  --profile road-ferry
-
-aws iam put-role-policy \
-  --role-name RoadFerryGitHubDeployRole \
-  --policy-name RoadFerryGitHubDeployPolicy \
-  --policy-document file:///tmp/rf-iam/github-deploy-policy.json \
-  --profile road-ferry
-
-# 3. Create EC2 Instance Role + Instance Profile
-aws iam create-role \
-  --role-name RoadFerryEC2AppRole \
-  --assume-role-policy-document file:///tmp/rf-iam/ec2-app-instance-trust-policy.json \
-  --profile road-ferry
-
-aws iam attach-role-policy \
-  --role-name RoadFerryEC2AppRole \
-  --policy-arn arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore \
-  --profile road-ferry
-
-aws iam put-role-policy \
-  --role-name RoadFerryEC2AppRole \
-  --policy-name RoadFerryEC2AppPolicy \
-  --policy-document file:///tmp/rf-iam/ec2-app-instance-policy.json \
-  --profile road-ferry
-
-aws iam create-instance-profile \
-  --instance-profile-name RoadFerryEC2AppProfile \
-  --profile road-ferry
-
-aws iam add-role-to-instance-profile \
-  --instance-profile-name RoadFerryEC2AppProfile \
-  --role-name RoadFerryEC2AppRole \
-  --profile road-ferry
-```
-
-## 5. Verification Checklist
-
-- [ ] `aws sts get-caller-identity --profile road-ferry` returns a **non-root** IAM user or SSO role ARN.
-- [ ] Root user has MFA enabled and zero access keys.
-- [ ] AWS Budget alerts configured against the \$100 Free Plan credits.
-- [ ] `RoadFerryGitHubDeployRole` trust policy has **no wildcards** on `sub` (`staging` and `production` environments only).
-- [ ] `RoadFerryEC2AppRole` S3 permissions are restricted to `private/*` only.
-- [ ] No static AWS access keys stored in GitHub Secrets, `.env`, or source code.
-
-> **Recommendation for GitHub Actions OIDC separation:** For stricter isolation, create two separate deploy roles (`RoadFerryGitHubDeployStaging` and `RoadFerryGitHubDeployProd`) each trusting only its matching environment and tagged EC2 instances.
+- [ ] Root user has MFA enabled, 0 access keys, and CLI root session logged out.
+- [ ] AWS Budget alert set at **\$15/month** (50% / 80% / 100%).
+- [ ] `road-ferry-admin` created with MFA (separate from everyday dev/MCP).
+- [ ] `road-ferry-dev` created with MFA, `RoadFerryDevPolicy` only (no Admin/PowerUser).
+- [ ] `aws sts get-caller-identity --profile road-ferry` returns `:user/road-ferry-dev`.
+- [ ] `RoadFerryStagingDeployRole` and `RoadFerryProductionDeployRole` created via OIDC (no static keys).
+- [ ] `RoadFerryEC2AppRole` and `RoadFerryEC2AppProfile` created.
+- [ ] `road-ferry-admin` CLI session logged out after bootstrap completes.
+- [ ] Zero EC2, RDS, S3, NAT Gateway, or ALB resources created in Phase One.

@@ -2,19 +2,14 @@
   "Version": "2012-10-17",
   "Statement": [
     {
-      "Sid": "SendDeployCommandToTaggedEC2Only",
+      "Sid": "SendDeployCommandToStagingEC2Only",
       "Effect": "Allow",
       "Action": "ssm:SendCommand",
-      "Resource": [
-        "arn:aws:ec2:ap-south-1:<ACCOUNT_ID>:instance/*"
-      ],
+      "Resource": "arn:aws:ec2:ap-south-1:<ACCOUNT_ID>:instance/*",
       "Condition": {
         "StringEquals": {
           "aws:ResourceTag/Project": "road-ferry",
-          "aws:ResourceTag/Environment": [
-            "staging",
-            "production"
-          ]
+          "aws:ResourceTag/Environment": "staging"
         }
       }
     },
@@ -25,7 +20,7 @@
       "Resource": "arn:aws:ssm:ap-south-1::document/AWS-RunShellScript"
     },
     {
-      "Sid": "ReadDeployCommandStatus",
+      "Sid": "ReadStagingDeployCommandStatus",
       "Effect": "Allow",
       "Action": [
         "ssm:GetCommandInvocation",
