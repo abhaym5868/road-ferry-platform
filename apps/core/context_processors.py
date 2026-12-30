@@ -47,7 +47,9 @@ def app_context(request):
 
         context["active_rider_session"] = (
             RiderSession.objects.filter(rider=user, status=RiderSession.Status.ACTIVE)
-            .only("id", "started_at", "total_distance_km", "last_recorded_at", "accepted_points_count")
+            .only(
+                "id", "started_at", "total_distance_km", "last_recorded_at", "accepted_points_count"
+            )
             .first()
         )
         context["overdue_followups_count"] = FollowUp.objects.filter(

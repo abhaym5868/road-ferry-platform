@@ -21,9 +21,13 @@ class StyledFormMixin:
 
 
 class EmailLoginForm(StyledFormMixin, forms.Form):
-    email = forms.EmailField(widget=forms.EmailInput(attrs={"placeholder": "you@roadferry.com", "autocomplete": "email"}))
+    email = forms.EmailField(
+        widget=forms.EmailInput(attrs={"placeholder": "you@roadferry.com", "autocomplete": "email"})
+    )
     password = forms.CharField(
-        widget=forms.PasswordInput(attrs={"placeholder": "Enter password", "autocomplete": "current-password"})
+        widget=forms.PasswordInput(
+            attrs={"placeholder": "Enter password", "autocomplete": "current-password"}
+        )
     )
 
     def __init__(self, *args, **kwargs):

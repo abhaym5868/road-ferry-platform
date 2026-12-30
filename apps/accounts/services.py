@@ -27,12 +27,16 @@ def generate_otp_code() -> str:
 
 
 def dispatch_sms(phone: str, message: str) -> None:
-    """Pluggable SMS transport. Uses console logging locally; extend for AWS SNS/provider."""
+    """Pluggable SMS transport. Fails closed when DEBUG is False without a real provider."""
     backend = getattr(settings, "SMS_BACKEND", "console").lower()
     if backend == "console":
+        if not settings.DEBUG:
+            raise OTPError("SMS delivery is not configured for this environment.")
         logger.info("[SMS-CONSOLE] to=%s body=%s", phone, message)
-    else:
-        logger.warning("SMS backend '%s' not configured; message to %s skipped.", backend, phone)
+        return
+    if not settings.DEBUG:
+        raise OTPError(f"SMS backend '{backend}' is not configured.")
+    logger.warning("SMS backend '%s' not configured; message to %s skipped.", backend, phone)
 
 
 @transaction.atomic
@@ -55,9 +59,9 @@ def issue_phone_otp(
         raise OTPError(f"Please wait {remaining} seconds before requesting another code.")
 
     # Invalidate older unconsumed codes for this purpose
-    PhoneVerificationOTP.objects.filter(
-        user=user, purpose=purpose, is_consumed=False
-    ).update(is_consumed=True)
+    PhoneVerificationOTP.objects.filter(user=user, purpose=purpose, is_consumed=False).update(
+        is_consumed=True
+    )
 
     raw_code = generate_otp_code()
     expires_at = now + timedelta(minutes=getattr(settings, "OTP_EXPIRY_MINUTES", 10))

@@ -30,7 +30,9 @@ class PingSerializer(serializers.Serializer):
     recorded_at = serializers.DateTimeField()
     client_ping_id = serializers.CharField(max_length=64, required=False, allow_blank=True)
     speed_mps = serializers.FloatField(min_value=0.0, required=False, allow_null=True)
-    heading_deg = serializers.FloatField(min_value=0.0, max_value=360.0, required=False, allow_null=True)
+    heading_deg = serializers.FloatField(
+        min_value=0.0, max_value=360.0, required=False, allow_null=True
+    )
     session_id = serializers.IntegerField(required=False, allow_null=True)
 
 
@@ -50,9 +52,15 @@ class ActiveSessionAPIView(APIView):
                     "total_distance_km": str(session.total_distance_km),
                     "accepted_points_count": session.accepted_points_count,
                     "rejected_points_count": session.rejected_points_count,
-                    "last_latitude": float(session.last_latitude) if session.last_latitude is not None else None,
-                    "last_longitude": float(session.last_longitude) if session.last_longitude is not None else None,
-                    "last_recorded_at": session.last_recorded_at.isoformat() if session.last_recorded_at else None,
+                    "last_latitude": float(session.last_latitude)
+                    if session.last_latitude is not None
+                    else None,
+                    "last_longitude": float(session.last_longitude)
+                    if session.last_longitude is not None
+                    else None,
+                    "last_recorded_at": session.last_recorded_at.isoformat()
+                    if session.last_recorded_at
+                    else None,
                 },
             }
         )
@@ -64,7 +72,9 @@ class StartSessionAPIView(APIView):
     def post(self, request):
         consent = request.data.get("consent_granted") is True
         try:
-            session = start_rider_session(rider=request.user, consent_granted=consent, request=request)
+            session = start_rider_session(
+                rider=request.user, consent_granted=consent, request=request
+            )
         except TrackingError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         return Response(
@@ -163,7 +173,9 @@ class LiveRidersAPIView(APIView):
                     "vehicle_number": profile.vehicle_number if profile else "",
                     "vehicle_type": profile.vehicle_type if profile else "",
                     "started_at": s.started_at.isoformat(),
-                    "last_recorded_at": s.last_recorded_at.isoformat() if s.last_recorded_at else None,
+                    "last_recorded_at": s.last_recorded_at.isoformat()
+                    if s.last_recorded_at
+                    else None,
                     "latitude": float(s.last_latitude) if has_coords else None,
                     "longitude": float(s.last_longitude) if has_coords else None,
                     "accuracy_m": s.last_accuracy_m,
@@ -172,7 +184,9 @@ class LiveRidersAPIView(APIView):
                     "accepted_points_count": s.accepted_points_count,
                 }
             )
-        return Response({"count": len(riders), "riders": riders}, headers={"Cache-Control": "private, no-store"})
+        return Response(
+            {"count": len(riders), "riders": riders}, headers={"Cache-Control": "private, no-store"}
+        )
 
 
 class SessionRouteAPIView(APIView):
@@ -185,9 +199,13 @@ class SessionRouteAPIView(APIView):
         if session is None:
             return Response({"detail": "Session not found."}, status=status.HTTP_404_NOT_FOUND)
         if not request.user.is_admin_role and session.rider_id != request.user.pk:
-            return Response({"detail": "Access denied to this route history."}, status=status.HTTP_403_FORBIDDEN)
+            return Response(
+                {"detail": "Access denied to this route history."}, status=status.HTTP_403_FORBIDDEN
+            )
 
-        include_rejected = request.query_params.get("include_rejected") == "true" and request.user.is_admin_role
+        include_rejected = (
+            request.query_params.get("include_rejected") == "true" and request.user.is_admin_role
+        )
         qs = RiderLocation.objects.filter(session=session)
         if not include_rejected:
             qs = qs.filter(is_accepted=True)

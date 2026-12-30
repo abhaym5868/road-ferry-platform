@@ -1,6 +1,7 @@
 """Authentication, phone OTP, rate limiting, RBAC, and logout-stops-GPS tests."""
 
 from datetime import timedelta
+from unittest.mock import patch
 
 from django.core.cache import cache
 from django.test import TestCase, override_settings
@@ -40,7 +41,9 @@ class AuthAndRBACTests(TestCase):
         )
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, "Operations Dashboard")
-        self.assertTrue(AuditEvent.objects.filter(action="LOGIN_SUCCESS", actor=self.admin).exists())
+        self.assertTrue(
+            AuditEvent.objects.filter(action="LOGIN_SUCCESS", actor=self.admin).exists()
+        )
 
     def test_invalid_login_logs_audit_event(self):
         resp = self.client.post(
@@ -94,10 +97,12 @@ class AuthAndRBACTests(TestCase):
         resp = self.client.get(reverse("tracking:rider_console"))
         self.assertEqual(resp.status_code, 403)
 
-    def test_phone_otp_hashed_verified_and_expiry_enforced(self):
+    @patch("apps.accounts.services.dispatch_sms")
+    def test_phone_otp_hashed_verified_and_expiry_enforced(self, mock_dispatch_sms):
         otp, raw_code = issue_phone_otp(user=self.rider)
         self.assertNotEqual(otp.code_hash, raw_code)
         self.assertFalse(self.rider.phone_verified)
+        self.assertEqual(mock_dispatch_sms.call_count, 1)
 
         # Wrong code fails
         with self.assertRaises(OTPError):
@@ -110,11 +115,22 @@ class AuthAndRBACTests(TestCase):
 
         # Expired OTP rejected
         expired_otp, exp_code = issue_phone_otp(user=self.admin)
+        self.assertEqual(mock_dispatch_sms.call_count, 2)
         PhoneVerificationOTP.objects.filter(pk=expired_otp.pk).update(
             expires_at=timezone.now() - timedelta(minutes=1)
         )
         with self.assertRaises(OTPError):
             verify_phone_otp(user=self.admin, raw_code=exp_code)
+
+    @override_settings(DEBUG=False, SMS_BACKEND="console")
+    def test_phone_otp_fails_closed_with_console_sms_when_debug_false(self):
+        with (
+            self.assertNoLogs("road_ferry.accounts", level="INFO"),
+            self.assertRaises(OTPError),
+        ):
+            issue_phone_otp(user=self.rider)
+        self.assertFalse(PhoneVerificationOTP.objects.filter(user=self.rider).exists())
+        self.assertFalse(AuditEvent.objects.filter(action="OTP_ISSUED", actor=self.rider).exists())
 
     def test_password_reset_page_accessible(self):
         resp = self.client.get(reverse("accounts:password_reset"))
@@ -182,7 +198,9 @@ class AuthAndRBACTests(TestCase):
         self.assertEqual(profile.department, "Marketing")
         self.assertEqual(profile.designation, "Field Executive")
         self.assertEqual(profile.reporting_manager, self.admin)
-        self.assertTrue(AuditEvent.objects.filter(action="EMPLOYEE_CREATED", actor=self.admin).exists())
+        self.assertTrue(
+            AuditEvent.objects.filter(action="EMPLOYEE_CREATED", actor=self.admin).exists()
+        )
 
         expired_credentials_response = self.client.get(reverse("accounts:employee_created"))
         self.assertRedirects(expired_credentials_response, reverse("accounts:rider_list"))

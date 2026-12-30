@@ -62,7 +62,9 @@ def login_view(request):
             if user.must_change_password:
                 return redirect("accounts:change_temporary_password")
             next_url = request.GET.get("next") or request.POST.get("next")
-            if next_url and url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}):
+            if next_url and url_has_allowed_host_and_scheme(
+                next_url, allowed_hosts={request.get_host()}
+            ):
                 return redirect(next_url)
             return redirect("dashboard:home")
         else:
