@@ -53,3 +53,6 @@ Thumbs.db
 
 # Docker local overrides
 docker-compose.override.yml
+docker-compose.mobile.yml
+deploy/nginx/.htpasswd
+.mobile-preview-password
