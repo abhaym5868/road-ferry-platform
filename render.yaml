@@ -40,6 +40,16 @@ services:
         value: "true"
       - key: RUN_COLLECTSTATIC
         value: "true"
+      - key: BOOTSTRAP_SUPERUSER
+        value: "true"
+      - key: DJANGO_SUPERUSER_EMAIL
+        sync: false
+      - key: DJANGO_SUPERUSER_PASSWORD
+        sync: false
+      - key: DJANGO_SUPERUSER_FULL_NAME
+        value: Preview Admin
+      - key: DJANGO_SUPERUSER_PHONE
+        value: "+919900000000"
       - key: SECURE_SSL_REDIRECT
         value: "True"
       - key: SESSION_COOKIE_SECURE

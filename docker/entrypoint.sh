@@ -31,4 +31,35 @@ if [[ "${RUN_COLLECTSTATIC:-false}" == "true" ]]; then
   python manage.py collectstatic --noinput
 fi
 
+if [[ "${BOOTSTRAP_SUPERUSER:-false}" == "true" ]]; then
+  echo "Checking bootstrap superuser configuration..."
+  python - <<'PY'
+import os
+import django
+
+django.setup()
+from django.contrib.auth import get_user_model
+
+email = os.environ.get("DJANGO_SUPERUSER_EMAIL", "").strip().lower()
+password = os.environ.get("DJANGO_SUPERUSER_PASSWORD", "")
+full_name = os.environ.get("DJANGO_SUPERUSER_FULL_NAME", "Preview Admin").strip() or "Preview Admin"
+phone = os.environ.get("DJANGO_SUPERUSER_PHONE", "+919900000000").strip() or "+919900000000"
+
+if not email or not password:
+    print("Skipping bootstrap superuser: DJANGO_SUPERUSER_EMAIL or DJANGO_SUPERUSER_PASSWORD not set.")
+else:
+    User = get_user_model()
+    if User.objects.filter(email=email).exists():
+        print(f"Bootstrap superuser already exists for {email}; skipping.")
+    else:
+        User.objects.create_superuser(
+            email=email,
+            password=password,
+            full_name=full_name,
+            phone=phone,
+        )
+        print(f"Created bootstrap superuser for {email}.")
+PY
+fi
+
 exec "$@"
