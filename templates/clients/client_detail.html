@@ -3,21 +3,21 @@
 {% block page_title %}{{ client.company_name }}{% endblock %}
 {% block topbar_actions %}
 <a href="{% url 'clients:edit' client.pk %}" class="btn btn-sm btn-outline-secondary">Edit</a>
-<a href="{% url 'leads:create' %}" class="btn btn-sm btn-rf-primary">+ New Lead</a>
+<a href="{% url 'leads:create' %}" class="btn btn-sm btn-rf-primary">+ New Assignment</a>
 {% endblock %}
 {% block content %}
 <div class="row g-3">
   <div class="col-lg-4">
     <div class="rf-card">
-      <div class="rf-card-header"><span class="fw-semibold">Client Profile</span><span class="rf-badge rf-badge-teal">{{ client.get_client_type_display }}</span></div>
+      <div class="rf-card-header"><span class="fw-semibold">Organization Profile</span><span class="rf-badge rf-badge-teal">{{ client.get_client_type_display }}</span></div>
       <div class="rf-card-body small">
         <dl class="row mb-0">
           <dt class="col-5 text-muted">Contact</dt><dd class="col-7">{{ client.contact_person }}</dd>
           <dt class="col-5 text-muted">Phone</dt><dd class="col-7">{{ client.phone }}</dd>
           <dt class="col-5 text-muted">Email</dt><dd class="col-7">{{ client.email|default:"—" }}</dd>
           <dt class="col-5 text-muted">City / State</dt><dd class="col-7">{{ client.city|default:"—" }} {{ client.state }}</dd>
-          <dt class="col-5 text-muted">GST</dt><dd class="col-7">{{ client.gst_number|default:"—" }}</dd>
-          <dt class="col-5 text-muted">Assigned Rider</dt><dd class="col-7">{{ client.assigned_rider.full_name|default:"—" }}</dd>
+          <dt class="col-5 text-muted">Tax ID</dt><dd class="col-7">{{ client.gst_number|default:"—" }}</dd>
+          <dt class="col-5 text-muted">Account Owner</dt><dd class="col-7">{{ client.assigned_rider.full_name|default:"—" }}</dd>
         </dl>
         {% if client.address %}<hr><div class="text-muted">{{ client.address }}</div>{% endif %}
         {% if client.notes %}<hr><div>{{ client.notes }}</div>{% endif %}
@@ -26,19 +26,11 @@
   </div>
   <div class="col-lg-8">
     <div class="rf-card mb-3">
-      <div class="rf-card-header"><span class="fw-semibold">Linked Leads</span></div>
+      <div class="rf-card-header"><span class="fw-semibold">Field Assignments</span></div>
       <div class="list-group list-group-flush small">
         {% for lead in leads %}
         <a href="{% url 'leads:detail' lead.pk %}" class="list-group-item list-group-item-action d-flex justify-content-between"><span><strong>{{ lead.lead_code }}</strong> · {{ lead.title }}</span><span class="rf-badge rf-badge-info">{{ lead.get_status_display }}</span></a>
-        {% empty %}<div class="rf-empty py-3">No leads linked yet.</div>{% endfor %}
-      </div>
-    </div>
-    <div class="rf-card">
-      <div class="rf-card-header"><span class="fw-semibold">Transport Jobs</span></div>
-      <div class="list-group list-group-flush small">
-        {% for job in jobs %}
-        <a href="{% url 'leads:job_detail' job.pk %}" class="list-group-item list-group-item-action d-flex justify-content-between"><span><strong>{{ job.job_code }}</strong> · {{ job.pickup_location }} → {{ job.destination_location }}</span><span class="rf-badge rf-badge-teal">{{ job.get_status_display }}</span></a>
-        {% empty %}<div class="rf-empty py-3">No transport jobs yet.</div>{% endfor %}
+        {% empty %}<div class="rf-empty py-3">No assignments linked yet.</div>{% endfor %}
       </div>
     </div>
   </div>

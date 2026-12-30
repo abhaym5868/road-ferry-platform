@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Employee Account Created{% endblock %}
+{% block page_title %}Employee Account Created{% endblock %}
+{% block content %}
+<div class="rf-card" style="max-width:680px;">
+  <div class="rf-card-body">
+    <div class="alert alert-warning small" role="alert">
+      This temporary password is shown only once. Copy it now and share it securely with the employee.
+    </div>
+    <dl class="row mb-4">
+      <dt class="col-sm-4">Employee</dt><dd class="col-sm-8">{{ credentials.full_name }}</dd>
+      <dt class="col-sm-4">Email</dt><dd class="col-sm-8">{{ credentials.email }}</dd>
+      <dt class="col-sm-4">Employee ID</dt><dd class="col-sm-8"><code>{{ credentials.employee_code }}</code></dd>
+      <dt class="col-sm-4">Temporary password</dt><dd class="col-sm-8"><code>{{ credentials.temporary_password }}</code></dd>
+    </dl>
+    <p class="small text-muted">The employee must change this password at first sign-in.</p>
+    <a href="{% url 'accounts:rider_list' %}" class="btn btn-rf-primary">Back to employees</a>
+  </div>
+</div>
+{% endblock %}

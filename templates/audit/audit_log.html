@@ -15,7 +15,7 @@
   </div>
   <div class="table-responsive">
     <table class="table rf-table mb-0">
-      <thead><tr><th>Time</th><th>Action</th><th>Actor</th><th>Description</th><th>IP</th></tr></thead>
+      <thead><tr><th>Time</th><th>Action</th><th>Actor</th><th>Description</th><th>Location</th><th>IP</th></tr></thead>
       <tbody>
       {% for ev in page_obj %}
         <tr>
@@ -23,10 +23,11 @@
           <td><span class="rf-badge rf-badge-neutral">{{ ev.action }}</span></td>
           <td class="small">{{ ev.actor_email|default:"system" }}</td>
           <td class="small">{{ ev.description }}</td>
+          <td class="small">{% if ev.visit_map_url %}<a href="{{ ev.visit_map_url }}">View map</a>{% else %}—{% endif %}</td>
           <td class="small tabular-nums text-muted">{{ ev.ip_address|default:"—" }}</td>
         </tr>
       {% empty %}
-        <tr><td colspan="5"><div class="rf-empty"><i class="bi bi-shield-check"></i>No audit events recorded.</div></td></tr>
+        <tr><td colspan="6"><div class="rf-empty"><i class="bi bi-shield-check"></i>No audit events recorded.</div></td></tr>
       {% endfor %}
       </tbody>
     </table>

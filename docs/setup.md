@@ -31,7 +31,7 @@
    docker compose exec web python manage.py createsuperuser
    ```
 6. Open `http://localhost:8000` in your browser.
-   - Admin accounts can add Riders under **Riders → Add Rider**.
+   - Admin accounts can create employee accounts under **Employees → Create Employee Account**.
    - Local phone OTP codes are logged to the web container output (and shown in the UI when `DEBUG=True` and `OTP_DEBUG_SHOW_CODE=True`).
 
 ### Running Tests & Security Tools in Docker

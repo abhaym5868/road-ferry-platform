@@ -1,6 +1,6 @@
 {% extends "base.html" %}
-{% block title %}Route History{% endblock %}
-{% block page_title %}Recorded Online Sessions & Route History{% endblock %}
+{% block title %}Employee Tracking History{% endblock %}
+{% block page_title %}Employee Tracking History{% endblock %}
 {% block content %}
 <div class="rf-card">
   <div class="rf-card-header">
@@ -14,7 +14,7 @@
   </div>
   <div class="table-responsive">
     <table class="table rf-table mb-0">
-      <thead><tr><th>Session</th><th>Rider</th><th>Started</th><th>Ended</th><th>Distance</th><th>Points (OK / Filtered)</th><th>Status</th><th></th></tr></thead>
+      <thead><tr><th>Session</th><th>Employee</th><th>Started</th><th>Ended</th><th>Distance</th><th>Points (OK / Filtered)</th><th>Status</th><th></th></tr></thead>
       <tbody>
       {% for s in page_obj %}
         <tr>

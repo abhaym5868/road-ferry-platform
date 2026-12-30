@@ -57,7 +57,7 @@ class User(AbstractBaseUser, PermissionsMixin, TimeStampedModel):
 
     class Role(models.TextChoices):
         ADMIN = "ADMIN", "Admin"
-        RIDER = "RIDER", "Rider"
+        RIDER = "RIDER", "Employee"
 
     email = models.EmailField(unique=True, max_length=254)
     full_name = models.CharField(max_length=150)
@@ -70,6 +70,7 @@ class User(AbstractBaseUser, PermissionsMixin, TimeStampedModel):
     role = models.CharField(max_length=16, choices=Role.choices, default=Role.RIDER, db_index=True)
     is_active = models.BooleanField(default=True, db_index=True)
     is_staff = models.BooleanField(default=False)
+    must_change_password = models.BooleanField(default=False)
     phone_verified = models.BooleanField(default=False, db_index=True)
     phone_verified_at = models.DateTimeField(null=True, blank=True)
     last_login_ip = models.GenericIPAddressField(null=True, blank=True)
@@ -119,6 +120,15 @@ class RiderProfile(TimeStampedModel):
         related_name="rider_profile",
     )
     employee_code = models.CharField(max_length=32, unique=True)
+    department = models.CharField(max_length=100, blank=True, db_index=True)
+    designation = models.CharField(max_length=100, blank=True)
+    reporting_manager = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="field_employees",
+    )
     vehicle_number = models.CharField(max_length=32, blank=True)
     vehicle_type = models.CharField(max_length=64, blank=True)
     license_number = models.CharField(max_length=64, blank=True)
@@ -134,6 +144,7 @@ class RiderProfile(TimeStampedModel):
         ordering = ["employee_code"]
         indexes = [
             models.Index(fields=["is_online", "home_zone"], name="idx_rider_online_zone"),
+            models.Index(fields=["department", "home_zone"], name="idx_employee_dept_zone"),
         ]
 
     def __str__(self) -> str:

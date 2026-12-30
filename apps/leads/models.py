@@ -24,15 +24,15 @@ def generate_job_code() -> str:
 
 
 class Lead(TimeStampedModel):
-    """Transportation lead created by either an Admin or a Rider."""
+    """Organization field-work assignment created by an Admin or Employee."""
 
     class Status(models.TextChoices):
-        NEW = "NEW", "New"
-        CONTACTED = "CONTACTED", "Contacted"
-        QUALIFIED = "QUALIFIED", "Qualified"
-        QUOTED = "QUOTED", "Quoted"
-        WON = "WON", "Won"
-        LOST = "LOST", "Lost"
+        NEW = "NEW", "Assigned"
+        CONTACTED = "CONTACTED", "In Progress"
+        QUALIFIED = "QUALIFIED", "Field Work Confirmed"
+        QUOTED = "QUOTED", "Follow-up Required"
+        WON = "WON", "Completed"
+        LOST = "LOST", "Cancelled"
 
     class Priority(models.TextChoices):
         LOW = "LOW", "Low"
@@ -58,8 +58,8 @@ class Lead(TimeStampedModel):
         blank=True,
         related_name="leads",
     )
-    contact_name = models.CharField(max_length=150)
-    contact_phone = models.CharField(max_length=20, db_index=True)
+    contact_name = models.CharField(max_length=150, blank=True)
+    contact_phone = models.CharField(max_length=20, blank=True, db_index=True)
     contact_email = models.EmailField(blank=True)
     source = models.CharField(max_length=20, choices=Source.choices, default=Source.FIELD_VISIT)
     status = models.CharField(
@@ -87,6 +87,7 @@ class Lead(TimeStampedModel):
         blank=True,
         related_name="assigned_leads",
     )
+    scheduled_for = models.DateField(null=True, blank=True, db_index=True)
     notes = models.TextField(blank=True)
     lost_reason = models.TextField(blank=True)
     won_at = models.DateTimeField(null=True, blank=True)

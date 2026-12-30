@@ -1,6 +1,8 @@
 {% extends "base.html" %}
-{% block title %}Visit #{{ visit.pk }}{% endblock %}
-{% block page_title %}Visit #{{ visit.pk }} Verification{% endblock %}
+{% load static %}
+{% block title %}Field Visit #{{ visit.pk }}{% endblock %}
+{% block page_title %}Field Visit #{{ visit.pk }} Review{% endblock %}
+{% block extra_css %}{% if visit.has_gps_evidence %}{% include "includes/map_css.html" %}{% endif %}{% endblock %}
 {% block content %}
 <div class="row g-3">
   <div class="col-lg-6">
@@ -24,11 +26,11 @@
       <div class="rf-card-header"><span class="fw-semibold">Visit Details</span></div>
       <div class="rf-card-body small">
         <dl class="row mb-0">
-          <dt class="col-sm-4 text-muted">Rider</dt><dd class="col-sm-8 fw-semibold">{{ visit.rider.full_name }}</dd>
+          <dt class="col-sm-4 text-muted">Employee</dt><dd class="col-sm-8 fw-semibold">{{ visit.rider.full_name }}</dd>
           <dt class="col-sm-4 text-muted">Purpose</dt><dd class="col-sm-8">{{ visit.get_purpose_display }}</dd>
           <dt class="col-sm-4 text-muted">Visited At</dt><dd class="col-sm-8 tabular-nums">{{ visit.visited_at|date:"M d, Y H:i" }}</dd>
-          <dt class="col-sm-4 text-muted">Client</dt><dd class="col-sm-8">{{ visit.client.company_name|default:"—" }}</dd>
-          <dt class="col-sm-4 text-muted">Lead</dt><dd class="col-sm-8">{{ visit.lead.lead_code|default:"—" }}</dd>
+          <dt class="col-sm-4 text-muted">Organization</dt><dd class="col-sm-8">{{ visit.client.company_name|default:"—" }}</dd>
+          <dt class="col-sm-4 text-muted">Assignment</dt><dd class="col-sm-8">{{ visit.lead.lead_code|default:"—" }}</dd>
           <dt class="col-sm-4 text-muted">GPS Evidence</dt>
           <dd class="col-sm-8 tabular-nums">{% if visit.has_gps_evidence %}{{ visit.latitude }}, {{ visit.longitude }} (±{{ visit.accuracy_m|floatformat:0 }}m){% else %}Not attached{% endif %}</dd>
           {% if visit.outcome_notes %}<dt class="col-sm-4 text-muted">Notes</dt><dd class="col-sm-8">{{ visit.outcome_notes }}</dd>{% endif %}
@@ -53,5 +55,29 @@
     </div>
     {% endif %}
   </div>
+  {% if visit.has_gps_evidence %}
+  <div class="col-12">
+    <div class="rf-card">
+      <div class="rf-card-header">
+        <span class="fw-semibold">Verified Visit Location</span>
+        <a class="small text-decoration-none" target="_blank" rel="noopener noreferrer"
+           href="https://www.google.com/maps/search/?api=1&amp;query={{ visit.latitude }},{{ visit.longitude }}">
+          Open in Google Maps <i class="bi bi-box-arrow-up-right"></i>
+        </a>
+      </div>
+      <div class="rf-card-body">
+        <div id="rf-visit-evidence-map" class="rf-map"
+             data-lat="{{ visit.latitude }}" data-lng="{{ visit.longitude }}"
+             data-employee="{{ visit.rider.full_name }}"></div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
 </div>
+{% endblock %}
+{% block extra_js %}
+{% if visit.has_gps_evidence %}
+<script src="https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.js" defer></script>
+<script src="{% static 'js/visit_evidence_map.js' %}" defer></script>
+{% endif %}
 {% endblock %}

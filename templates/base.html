@@ -5,6 +5,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="{{ csrf_token }}">
+  <meta name="theme-color" content="#142b45">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="manifest" href="{% static 'manifest.webmanifest' %}">
+  <link rel="apple-touch-icon" href="{% static 'brand/app_icon.png' %}">
   <title>{% block title %}{{ APP_NAME }}{% endblock %} · Road Ferry Operations</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -29,13 +34,10 @@
         <i class="bi bi-grid-1x2"></i><span>Dashboard</span>
       </a>
       <a href="{% url 'leads:list' %}" class="rf-nav-link {% if request.resolver_match.app_name == 'leads' and 'job' not in request.resolver_match.url_name %}active{% endif %}">
-        <i class="bi bi-funnel"></i><span>Leads & Enquiries</span>
-      </a>
-      <a href="{% url 'leads:job_list' %}" class="rf-nav-link {% if 'job' in request.resolver_match.url_name %}active{% endif %}">
-        <i class="bi bi-truck"></i><span>Transport Jobs</span>
+        <i class="bi bi-clipboard2-check"></i><span>Field Assignments</span>
       </a>
       <a href="{% url 'clients:list' %}" class="rf-nav-link {% if request.resolver_match.app_name == 'clients' %}active{% endif %}">
-        <i class="bi bi-buildings"></i><span>Clients</span>
+        <i class="bi bi-buildings"></i><span>Organizations</span>
       </a>
       <a href="{% url 'followups:list' %}" class="rf-nav-link {% if request.resolver_match.app_name == 'followups' %}active{% endif %}">
         <i class="bi bi-calendar-check"></i><span>Follow-ups</span>
@@ -44,7 +46,7 @@
         {% endif %}
       </a>
       <a href="{% url 'visits:list' %}" class="rf-nav-link {% if request.resolver_match.app_name == 'visits' %}active{% endif %}">
-        <i class="bi bi-camera"></i><span>Visits & Evidence</span>
+        <i class="bi bi-camera"></i><span>Field Visits</span>
         {% if is_admin_user and pending_visits_count %}
           <span class="badge rounded-pill text-bg-info ms-auto">{{ pending_visits_count }}</span>
         {% endif %}
@@ -53,23 +55,23 @@
       <div class="rf-nav-label">Tracking</div>
       {% if is_rider_user %}
       <a href="{% url 'tracking:rider_console' %}" class="rf-nav-link {% if request.resolver_match.url_name == 'rider_console' %}active{% endif %}">
-        <i class="bi bi-geo-alt"></i><span>Online & GPS</span>
+        <i class="bi bi-geo-alt"></i><span>Go Live & GPS</span>
         {% if active_rider_session %}<span class="rf-pulse-dot ms-auto" title="Tracking active"></span>{% endif %}
       </a>
       {% endif %}
       {% if is_admin_user %}
       <a href="{% url 'tracking:live_map' %}" class="rf-nav-link {% if request.resolver_match.url_name == 'live_map' %}active{% endif %}">
-        <i class="bi bi-broadcast"></i><span>Live fleet map</span>
+        <i class="bi bi-broadcast"></i><span>Live Employees</span>
       </a>
       {% endif %}
       <a href="{% url 'tracking:session_list' %}" class="rf-nav-link {% if request.resolver_match.url_name in 'session_list route_playback' %}active{% endif %}">
-        <i class="bi bi-signpost-split"></i><span>Route History</span>
+        <i class="bi bi-signpost-split"></i><span>Tracking History</span>
       </a>
 
       {% if is_admin_user %}
       <div class="rf-nav-label">Administration</div>
       <a href="{% url 'accounts:rider_list' %}" class="rf-nav-link {% if 'rider' in request.resolver_match.url_name %}active{% endif %}">
-        <i class="bi bi-people"></i><span>Riders</span>
+        <i class="bi bi-people"></i><span>Employees</span>
       </a>
       <a href="{% url 'dashboard:reports' %}" class="rf-nav-link {% if request.resolver_match.url_name == 'reports' %}active{% endif %}">
         <i class="bi bi-bar-chart-line"></i><span>Reports</span>
@@ -106,7 +108,7 @@
     <div class="rf-tracking-banner" role="status" aria-live="polite">
       <div class="d-flex align-items-center gap-2">
         <span class="rf-pulse-dot"></span>
-        <span><strong>GPS session open</strong> · Session #{{ active_rider_session.pk }} · <span class="tabular-nums">{{ active_rider_session.total_distance_km }} km</span> logged</span>
+        <span><strong>Live tracking active</strong> · Session #{{ active_rider_session.pk }} · <span class="tabular-nums">{{ active_rider_session.total_distance_km }} km</span> logged</span>
       </div>
       <div class="d-flex align-items-center gap-2">
         <a href="{% url 'tracking:rider_console' %}" class="btn btn-sm btn-light py-0 px-2">Open Tracker</a>
@@ -162,7 +164,7 @@
     <i class="bi bi-geo-alt"></i><span>GPS</span>
   </a>
   <a href="{% url 'leads:create' %}" class="{% if request.resolver_match.app_name == 'leads' and request.resolver_match.url_name == 'create' %}active{% endif %}">
-    <i class="bi bi-plus-circle"></i><span>Lead</span>
+    <i class="bi bi-plus-circle"></i><span>Assignment</span>
   </a>
   <a href="{% url 'visits:create' %}" class="{% if request.resolver_match.app_name == 'visits' and request.resolver_match.url_name == 'create' %}active{% endif %}">
     <i class="bi bi-camera"></i><span>Visit</span>

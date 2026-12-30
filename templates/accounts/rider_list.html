@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% block title %}Riders{% endblock %}
-{% block page_title %}Riders{% endblock %}
+{% block title %}Employees{% endblock %}
+{% block page_title %}Employee Directory{% endblock %}
 {% block topbar_actions %}
-<a href="{% url 'accounts:rider_create' %}" class="btn btn-sm btn-rf-primary"><i class="bi bi-plus-lg me-1"></i>Add Rider</a>
+<a href="{% url 'accounts:rider_create' %}" class="btn btn-sm btn-rf-primary"><i class="bi bi-plus-lg me-1"></i>Create Employee Account</a>
 {% endblock %}
 {% block content %}
 <div class="rf-card">
@@ -20,20 +20,26 @@
   </div>
   <div class="table-responsive">
     <table class="table rf-table mb-0">
-      <thead><tr><th>Rider</th><th>Code</th><th>Phone</th><th>Vehicle</th><th>Zone</th><th>Status</th><th></th></tr></thead>
+      <thead><tr><th>Employee</th><th>Employee ID</th><th>Phone</th><th>Territory</th><th>Last Seen</th><th>Status</th><th></th></tr></thead>
       <tbody>
       {% for r in riders %}
         <tr>
           <td>
             <div class="d-flex align-items-center gap-2">
               <span class="rf-avatar">{{ r.get_initials }}</span>
-              <div><div class="fw-semibold">{{ r.full_name }}</div><div class="small text-muted">{{ r.email }}</div></div>
+              <div>
+                <div class="fw-semibold">{{ r.full_name }}</div>
+                <div class="small text-muted">{{ r.email }}</div>
+                {% if r.rider_profile.department or r.rider_profile.designation %}
+                <div class="small text-muted">{{ r.rider_profile.department }}{% if r.rider_profile.department and r.rider_profile.designation %} · {% endif %}{{ r.rider_profile.designation }}</div>
+                {% endif %}
+              </div>
             </div>
           </td>
           <td class="tabular-nums">{{ r.rider_profile.employee_code|default:"—" }}</td>
           <td>{{ r.phone }} {% if r.phone_verified %}<i class="bi bi-patch-check-fill text-success" title="Verified"></i>{% endif %}</td>
-          <td>{{ r.rider_profile.vehicle_number|default:"—" }}</td>
           <td>{{ r.rider_profile.home_zone|default:"—" }}</td>
+          <td class="small">{% if r.rider_profile.last_seen_at %}{{ r.rider_profile.last_seen_at|date:"M d, H:i" }}{% else %}—{% endif %}</td>
           <td>
             {% if not r.is_active %}<span class="rf-badge rf-badge-danger">Inactive</span>
             {% elif r.rider_profile.is_online %}<span class="rf-badge rf-badge-success"><span class="rf-pulse-dot"></span> Online</span>
@@ -42,7 +48,7 @@
           <td class="text-end"><a href="{% url 'accounts:rider_edit' r.pk %}" class="btn btn-sm btn-outline-secondary">Edit</a></td>
         </tr>
       {% empty %}
-        <tr><td colspan="7"><div class="rf-empty"><i class="bi bi-people"></i><div>No riders found. Add your first rider to start tracking field operations.</div></div></td></tr>
+        <tr><td colspan="7"><div class="rf-empty"><i class="bi bi-people"></i><div>No employees found. Create an employee account to assign field work.</div></div></td></tr>
       {% endfor %}
       </tbody>
     </table>

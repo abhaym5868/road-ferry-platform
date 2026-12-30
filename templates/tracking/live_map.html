@@ -1,7 +1,7 @@
 {% extends "base.html" %}
-{% block title %}Live fleet map{% endblock %}
-{% block page_title %}Live fleet map{% endblock %}
-{% block page_subtitle %}<div class="small text-muted">Open rider sessions · Refreshes every 8 seconds</div>{% endblock %}
+{% block title %}Live Employee Map{% endblock %}
+{% block page_title %}Live Employee Map{% endblock %}
+{% block page_subtitle %}<div class="small text-muted">Active employee sessions · Refreshes every 8 seconds</div>{% endblock %}
 {% block topbar_actions %}<a href="{% url 'tracking:session_list' %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-clock-history me-1"></i> Route history</a>{% endblock %}
 {% block extra_css %}{% include "includes/map_css.html" %}{% endblock %}
 {% block content %}

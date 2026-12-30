@@ -4,13 +4,13 @@
 {% block page_title %}Operations Dashboard{% endblock %}
 {% block page_subtitle %}<div class="small text-muted">{% now "l, j F Y" %}</div>{% endblock %}
 {% block topbar_actions %}
-<a href="{% url 'leads:create' %}" class="btn btn-sm btn-rf-primary"><i class="bi bi-plus-lg me-1"></i>New Lead</a>
-<a href="{% url 'tracking:live_map' %}" class="btn btn-sm btn-outline-secondary d-none d-sm-inline-flex"><i class="bi bi-broadcast me-1"></i>Live map</a>
+<a href="{% url 'leads:create' %}" class="btn btn-sm btn-rf-primary"><i class="bi bi-plus-lg me-1"></i>New Assignment</a>
+<a href="{% url 'tracking:live_map' %}" class="btn btn-sm btn-outline-secondary d-none d-sm-inline-flex"><i class="bi bi-broadcast me-1"></i>Live employees</a>
 {% endblock %}
 {% block extra_css %}{% include "includes/map_css.html" %}{% endblock %}
 {% block content %}
 <section class="fleet-cover">
-  <div class="fleet-photo" role="img" aria-label="Road Ferry vehicle range at the depot"></div>
+  <div class="fleet-photo" role="img" aria-label="Road Ferry field operations"></div>
   <div class="cover-text">
     <h2>Today’s priorities</h2>
     <div class="task-links">
@@ -23,8 +23,8 @@
   <div class="col-6 col-xl-3">
     <div class="rf-card rf-kpi">
       <div>
-        <div class="rf-kpi-label">Open sessions</div>
-        <div class="rf-kpi-value tabular-nums"><span id="rf-session-count">{{ kpis.online_riders }}</span><span class="fs-6 text-muted fw-normal"> / {{ kpis.total_riders }}</span></div>
+        <div class="rf-kpi-label">Employees Online</div>
+        <div class="rf-kpi-value tabular-nums"><span id="rf-session-count">{{ kpis.online_employees }}</span><span class="fs-6 text-muted fw-normal"> / {{ kpis.total_employees }}</span></div>
       </div>
       <div class="rf-kpi-icon bg-success bg-opacity-10 text-success"><i class="bi bi-broadcast"></i></div>
     </div>
@@ -32,7 +32,7 @@
   <div class="col-6 col-xl-3">
     <div class="rf-card rf-kpi">
       <div>
-        <div class="rf-kpi-label">Open Leads</div>
+        <div class="rf-kpi-label">Open Assignments</div>
         <div class="rf-kpi-value tabular-nums">{{ kpis.open_leads }}</div>
         <div class="small text-muted">+{{ kpis.leads_7d }} last 7 days</div>
       </div>
@@ -42,11 +42,11 @@
   <div class="col-6 col-xl-3">
     <div class="rf-card rf-kpi">
       <div>
-        <div class="rf-kpi-label">Active Jobs</div>
-        <div class="rf-kpi-value tabular-nums">{{ kpis.active_jobs }}</div>
-        <div class="small text-muted">{{ kpis.won_leads }} won leads</div>
+        <div class="rf-kpi-label">Field Visits Today</div>
+        <div class="rf-kpi-value tabular-nums">{{ kpis.visits_today }}</div>
+        <div class="small text-muted">{{ kpis.pending_visits }} awaiting review</div>
       </div>
-      <div class="rf-kpi-icon" style="background:#ccfbf1;color:#0f766e;"><i class="bi bi-truck"></i></div>
+      <div class="rf-kpi-icon" style="background:#ccfbf1;color:#0f766e;"><i class="bi bi-geo-alt"></i></div>
     </div>
   </div>
   <div class="col-6 col-xl-3">
@@ -54,7 +54,7 @@
       <div>
         <div class="rf-kpi-label">Distance Today</div>
         <div class="rf-kpi-value tabular-nums">{{ kpis.today_distance_km|floatformat:1 }}<span class="fs-6 text-muted fw-normal"> km</span></div>
-        <div class="small text-muted">{{ kpis.total_clients }} active clients</div>
+        <div class="small text-muted">{{ kpis.total_clients }} active organizations</div>
       </div>
       <div class="rf-kpi-icon bg-info bg-opacity-10 text-info"><i class="bi bi-signpost-split"></i></div>
     </div>
@@ -64,19 +64,19 @@
 {% include "includes/fleet.html" with compact=True %}
 <div class="rf-tools mb-3">
   <h2>Operations</h2>
-  <a href="{% url 'clients:create' %}"><i class="bi bi-plus-lg"></i> Add client</a>
-  <a href="{% url 'accounts:rider_create' %}"><i class="bi bi-plus-lg"></i> Add rider</a>
+  <a href="{% url 'clients:create' %}"><i class="bi bi-plus-lg"></i> Add organization</a>
+  <a href="{% url 'accounts:rider_create' %}"><i class="bi bi-plus-lg"></i> Create employee account</a>
 </div>
 <div class="row g-3">
   <div class="col-lg-7">
     <div class="rf-card mb-3">
       <div class="rf-card-header">
-        <span class="fw-semibold">Recent leads</span>
+        <span class="fw-semibold">Recent assignments</span>
         <a href="{% url 'leads:list' %}" class="small text-decoration-none">View all</a>
       </div>
       <div class="table-responsive">
         <table class="table rf-table mb-0">
-          <thead><tr><th>Lead</th><th>Status</th><th>Priority</th><th>Assigned</th></tr></thead>
+          <thead><tr><th>Assignment</th><th>Status</th><th>Priority</th><th>Employee</th></tr></thead>
           <tbody>
           {% for lead in recent_leads %}
             <tr>
@@ -86,7 +86,7 @@
               <td class="small">{{ lead.assigned_to.full_name|default:"Unassigned" }}</td>
             </tr>
           {% empty %}
-            <tr><td colspan="4"><div class="rf-empty py-4"><i class="bi bi-funnel"></i>No leads yet.</div></td></tr>
+            <tr><td colspan="4"><div class="rf-empty py-4"><i class="bi bi-clipboard2-check"></i>No assignments yet.</div></td></tr>
           {% endfor %}
           </tbody>
         </table>

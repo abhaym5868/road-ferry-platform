@@ -2,7 +2,7 @@ import secrets
 
 from django.conf import settings
 from django.contrib import messages
-from django.contrib.auth import login, logout
+from django.contrib.auth import login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
@@ -17,11 +17,11 @@ from apps.tracking.services import stop_rider_session
 
 from .forms import (
     EmailLoginForm,
+    FirstLoginPasswordForm,
     OrganizationSettingsForm,
     OTPVerifyForm,
     RiderCreateForm,
     RiderEditForm,
-    RiderSignupForm,
 )
 from .models import OrganizationSettings, PhoneVerificationOTP, RiderProfile, User
 from .services import OTPError, issue_phone_otp, verify_phone_otp
@@ -29,6 +29,8 @@ from .services import OTPError, issue_phone_otp, verify_phone_otp
 
 def login_view(request):
     if request.user.is_authenticated:
+        if request.user.must_change_password:
+            return redirect("accounts:change_temporary_password")
         return redirect("dashboard:home")
 
     form = EmailLoginForm(request=request, data=request.POST or None)
@@ -57,6 +59,8 @@ def login_view(request):
                 target_id=user.pk,
                 description=f"{user.email} signed in.",
             )
+            if user.must_change_password:
+                return redirect("accounts:change_temporary_password")
             next_url = request.GET.get("next") or request.POST.get("next")
             if next_url and url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}):
                 return redirect(next_url)
@@ -74,76 +78,59 @@ def login_view(request):
 
 def _generate_rider_employee_code() -> str:
     for _ in range(10):
-        code = f"RF-R-{secrets.token_hex(3).upper()}"
+        code = f"RF-EMP-{secrets.token_hex(3).upper()}"
         if not RiderProfile.objects.filter(employee_code=code).exists():
             return code
-    return f"RF-R-{secrets.token_hex(5).upper()}"
+    return f"RF-EMP-{secrets.token_hex(5).upper()}"
 
 
 def signup_view(request):
-    """Public self-registration strictly creating RIDER accounts (never ADMIN)."""
-    if request.user.is_authenticated:
+    """Keep the legacy URL but direct account requests to an administrator."""
+    messages.info(request, "Employee accounts are created by an administrator.")
+    return redirect("accounts:login")
+
+
+@login_required
+def change_temporary_password_view(request):
+    if not request.user.must_change_password:
         return redirect("dashboard:home")
 
-    form = RiderSignupForm(request.POST or None)
-    if request.method == "POST":
-        client_ip = get_client_ip(request)
-        rate_limit = getattr(settings, "AUTH_RATE_LIMIT_PER_MINUTE", 10)
-        if is_rate_limited(f"signup:{client_ip}", limit=rate_limit, window_seconds=60):
-            messages.error(request, "Too many sign-up attempts. Please wait a minute and try again.")
-            log_audit_event(
-                action="SIGNUP_RATE_LIMITED",
-                request=request,
-                description=f"Rate-limited sign-up attempts from {client_ip}.",
-            )
-            return render(request, "accounts/signup.html", {"form": form}, status=429)
+    form = FirstLoginPasswordForm(
+        request.POST or None,
+        user=request.user,
+    )
+    if request.method == "POST" and form.is_valid():
+        request.user.set_password(form.cleaned_data["new_password1"])
+        request.user.must_change_password = False
+        request.user.save(update_fields=["password", "must_change_password", "updated_at"])
+        update_session_auth_hash(request, request.user)
+        log_audit_event(
+            action="TEMPORARY_PASSWORD_CHANGED",
+            actor=request.user,
+            request=request,
+            target_type="User",
+            target_id=request.user.pk,
+            description="Employee changed their temporary password.",
+        )
+        messages.success(request, "Your password has been updated.")
+        return redirect("dashboard:home")
 
-        if form.is_valid():
-            d = form.cleaned_data
-            with transaction.atomic():
-                # Strictly enforce least-privilege RIDER role regardless of POST payload
-                user = User.objects.create_user(
-                    email=d["email"],
-                    password=d["password1"],
-                    full_name=d["full_name"],
-                    phone=d["phone"],
-                    role=User.Role.RIDER,
-                    is_staff=False,
-                    is_superuser=False,
-                )
-                emp_code = _generate_rider_employee_code()
-                RiderProfile.objects.create(
-                    user=user,
-                    employee_code=emp_code,
-                    vehicle_type=(d.get("vehicle_type") or "").strip(),
-                    vehicle_number=(d.get("vehicle_number") or "").strip().upper(),
-                )
-                user.last_login_ip = client_ip if client_ip != "unknown" else None
-                user.save(update_fields=["last_login_ip", "updated_at"])
-                log_audit_event(
-                    action="SIGNUP_SUCCESS",
-                    actor=user,
-                    request=request,
-                    target_type="User",
-                    target_id=user.pk,
-                    description=f"New rider self-registered: {user.email} ({emp_code}).",
-                )
-                for admin_user in User.objects.filter(role=User.Role.ADMIN, is_active=True):
-                    notify_user(
-                        recipient=admin_user,
-                        title=f"New Rider Signed Up: {user.full_name}",
-                        message=f"{user.email} ({emp_code}) created a rider account.",
-                        notification_type=Notification.Type.SYSTEM,
-                        link_url=f"/accounts/riders/{user.pk}/edit/",
-                    )
-            login(request, user)
-            messages.success(
-                request,
-                "Welcome to Road Ferry! Your rider account is ready. Please verify your phone number from your profile.",
-            )
-            return redirect("dashboard:home")
+    return render(request, "accounts/change_temporary_password.html", {"form": form})
 
-    return render(request, "accounts/signup.html", {"form": form})
+
+@admin_required
+def employee_created_view(request):
+    credentials = request.session.pop("employee_credentials_once", None)
+    if not credentials:
+        return redirect("accounts:rider_list")
+
+    response = render(
+        request,
+        "accounts/employee_created.html",
+        {"credentials": credentials},
+    )
+    response["Cache-Control"] = "no-store, private"
+    return response
 
 
 @login_required
@@ -253,34 +240,41 @@ def rider_create_view(request):
     form = RiderCreateForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         d = form.cleaned_data
+        employee_code = d["employee_code"] or _generate_rider_employee_code()
+        temporary_password = secrets.token_urlsafe(18)
         with transaction.atomic():
             user = User.objects.create_user(
                 email=d["email"],
-                password=d["password"],
+                password=temporary_password,
                 full_name=d["full_name"],
                 phone=d["phone"],
                 role=User.Role.RIDER,
+                must_change_password=True,
             )
             RiderProfile.objects.create(
                 user=user,
-                employee_code=d["employee_code"],
-                vehicle_number=d["vehicle_number"],
-                vehicle_type=d["vehicle_type"],
-                license_number=d["license_number"],
+                employee_code=employee_code,
+                department=d["department"],
+                designation=d["designation"],
+                reporting_manager=d["reporting_manager"],
                 home_zone=d["home_zone"],
-                emergency_contact_name=d["emergency_contact_name"],
-                emergency_contact_phone=d["emergency_contact_phone"],
+                notes=d["notes"],
             )
             log_audit_event(
-                action="RIDER_CREATED",
+                action="EMPLOYEE_CREATED",
                 actor=request.user,
                 request=request,
                 target_type="User",
                 target_id=user.pk,
-                description=f"Created rider {user.full_name} ({d['employee_code']}).",
+                description=f"Created employee {user.full_name} ({employee_code}).",
             )
-        messages.success(request, f"Rider '{user.full_name}' added successfully.")
-        return redirect("accounts:rider_list")
+        request.session["employee_credentials_once"] = {
+            "full_name": user.full_name,
+            "email": user.email,
+            "employee_code": employee_code,
+            "temporary_password": temporary_password,
+        }
+        return redirect("accounts:employee_created")
     return render(request, "accounts/rider_form.html", {"form": form, "is_edit": False})
 
 
@@ -307,7 +301,7 @@ def rider_edit_view(request, pk: int):
                     request=request,
                 )
             log_audit_event(
-                action="RIDER_UPDATED",
+                action="EMPLOYEE_UPDATED",
                 actor=request.user,
                 request=request,
                 target_type="User",

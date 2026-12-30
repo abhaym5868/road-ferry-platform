@@ -1,4 +1,4 @@
-"""Client directory models for existing and prospective transportation customers."""
+"""Organization directory models for existing and prospective field-work contacts."""
 
 from __future__ import annotations
 
@@ -9,11 +9,27 @@ from apps.core.models import TimeStampedModel
 
 
 class Client(TimeStampedModel):
-    """Existing or prospective Road Ferry transportation client."""
+    """Existing or prospective organization visited by Road Ferry employees."""
+
+    class Meta:
+        db_table = "rf_clients"
+        ordering = ["company_name"]
+        verbose_name = "organization"
+        verbose_name_plural = "organizations"
+        indexes = [
+            models.Index(fields=["client_type", "status"], name="idx_client_type_status"),
+            models.Index(fields=["assigned_rider", "status"], name="idx_client_rider_status"),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["company_name", "phone"],
+                name="uniq_client_company_phone",
+            ),
+        ]
 
     class ClientType(models.TextChoices):
-        EXISTING = "EXISTING", "Existing Client"
-        PROSPECTIVE = "PROSPECTIVE", "Prospective Client"
+        EXISTING = "EXISTING", "Existing Organization"
+        PROSPECTIVE = "PROSPECTIVE", "Prospective Organization"
 
     class Status(models.TextChoices):
         ACTIVE = "ACTIVE", "Active"
@@ -53,20 +69,6 @@ class Client(TimeStampedModel):
         related_name="created_clients",
     )
     notes = models.TextField(blank=True)
-
-    class Meta:
-        db_table = "rf_clients"
-        ordering = ["company_name"]
-        indexes = [
-            models.Index(fields=["client_type", "status"], name="idx_client_type_status"),
-            models.Index(fields=["assigned_rider", "status"], name="idx_client_rider_status"),
-        ]
-        constraints = [
-            models.UniqueConstraint(
-                fields=["company_name", "phone"],
-                name="uniq_client_company_phone",
-            ),
-        ]
 
     def __str__(self) -> str:
         return f"{self.company_name} ({self.get_client_type_display()})"

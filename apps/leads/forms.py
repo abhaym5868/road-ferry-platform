@@ -16,19 +16,33 @@ class LeadForm(StyledFormMixin, forms.ModelForm):
             "contact_name",
             "contact_phone",
             "contact_email",
+            "scheduled_for",
             "source",
             "status",
             "priority",
-            "estimated_value",
             "assigned_to",
             "notes",
-            "lost_reason",
         ]
 
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["title"].label = "Assignment title"
+        self.fields["client"].label = "Organization"
+        self.fields["contact_name"].required = False
+        self.fields["contact_phone"].required = False
+        self.fields["contact_name"].label = "Organization contact"
+        self.fields["contact_phone"].label = "Contact phone"
+        self.fields["scheduled_for"].label = "Scheduled field date"
+        self.fields["scheduled_for"].widget = forms.DateInput(attrs={"type": "date"})
+        self.fields["source"].label = "Assignment source"
+        self.fields["status"].label = "Assignment status"
+        self.fields["priority"].label = "Priority"
+        self.fields["assigned_to"].label = "Assigned employee"
+        self.fields["notes"].label = "Assignment details and notes"
         if user and user.is_admin_role:
-            self.fields["assigned_to"].queryset = User.objects.filter(is_active=True)
+            self.fields["assigned_to"].queryset = User.objects.filter(
+                role=User.Role.RIDER, is_active=True
+            )
             self.fields["assigned_to"].required = False
             self.fields["client"].queryset = Client.objects.all()
         else:

@@ -31,12 +31,12 @@ class Visit(TimeStampedModel):
     """Customer/lead field visit logged by a Rider with Admin approval workflow."""
 
     class Purpose(models.TextChoices):
-        SALES = "SALES", "Sales / New Lead"
-        FOLLOW_UP = "FOLLOW_UP", "Follow-up Visit"
-        PICKUP_CHECK = "PICKUP_CHECK", "Pickup Inspection"
-        DELIVERY_CHECK = "DELIVERY_CHECK", "Delivery Confirmation"
-        COLLECTION = "COLLECTION", "Payment Collection"
-        OTHER = "OTHER", "Other"
+        SALES = "SALES", "Marketing / New Organization"
+        FOLLOW_UP = "FOLLOW_UP", "Organization Follow-up"
+        PICKUP_CHECK = "PICKUP_CHECK", "Industry Site Visit"
+        DELIVERY_CHECK = "DELIVERY_CHECK", "Field Work Check-in"
+        COLLECTION = "COLLECTION", "Commercial Meeting"
+        OTHER = "OTHER", "Other Field Work"
 
     class Status(models.TextChoices):
         PENDING_REVIEW = "PENDING_REVIEW", "Pending Review"

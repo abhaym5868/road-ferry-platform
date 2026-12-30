@@ -90,6 +90,14 @@ class VisitsFollowupsAndHealthTests(TestCase):
 
         # Admin can view selfie and approve
         self.client.force_login(self.admin)
+        detail_resp = self.client.get(reverse("visits:detail", args=[visit.pk]))
+        self.assertEqual(detail_resp.status_code, 200)
+        self.assertContains(detail_resp, 'data-lat="19.240300"')
+        self.assertContains(detail_resp, 'data-lng="73.130500"')
+        self.assertContains(detail_resp, "Open in Google Maps")
+        audit_resp = self.client.get(reverse("audit:list"))
+        self.assertContains(audit_resp, "View map")
+        self.assertContains(audit_resp, reverse("visits:detail", args=[visit.pk]))
         self.assertEqual(
             self.client.get(reverse("visits:selfie_media", args=[visit.pk])).status_code, 200
         )

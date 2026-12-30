@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Rider Home{% endblock %}
+{% block title %}Employee Workspace{% endblock %}
 {% block page_title %}Welcome, {{ user.get_short_name }}{% endblock %}
 {% block page_subtitle %}<div class="small text-muted">{% now "l, j F Y" %}</div>{% endblock %}
 {% block content %}
@@ -10,7 +10,7 @@
         <i class="bi {% if active_session %}bi-broadcast{% else %}bi-power{% endif %}"></i>
       </div>
       <div>
-        <div class="fw-bold fs-5">{% if active_session %}Session open{% else %}You’re offline{% endif %}</div>
+        <div class="fw-bold fs-5">{% if active_session %}Live session active{% else %}You’re offline{% endif %}</div>
         <div class="small text-muted">
           {% if active_session %}Distance · {{ active_session.total_distance_km }} km logged this session{% else %}Location sharing is off.{% endif %}
         </div>
@@ -26,7 +26,7 @@
   <div class="col-6 col-md-3">
     <a href="{% url 'leads:create' %}" class="rf-card p-3 text-center text-decoration-none text-dark d-block">
       <i class="bi bi-plus-circle fs-2 text-success d-block mb-1"></i>
-      <div class="fw-semibold small">New Lead</div>
+      <div class="fw-semibold small">New Assignment</div>
     </a>
   </div>
   <div class="col-6 col-md-3">
@@ -38,7 +38,7 @@
   <div class="col-6 col-md-3">
     <a href="{% url 'clients:list' %}" class="rf-card p-3 text-center text-decoration-none text-dark d-block">
       <i class="bi bi-buildings fs-2 text-secondary d-block mb-1"></i>
-      <div class="fw-semibold small">My Clients</div>
+      <div class="fw-semibold small">Organizations</div>
     </a>
   </div>
   <div class="col-6 col-md-3">
@@ -52,7 +52,7 @@
 <div class="row g-3">
   <div class="col-lg-6">
     <div class="rf-card">
-      <div class="rf-card-header"><span class="fw-semibold">My Open Leads</span><a href="{% url 'leads:list' %}" class="small text-decoration-none">All ({{ my_leads_count }})</a></div>
+      <div class="rf-card-header"><span class="fw-semibold">My Field Assignments</span><a href="{% url 'leads:list' %}" class="small text-decoration-none">All ({{ my_leads_count }})</a></div>
       <div class="list-group list-group-flush">
         {% for lead in my_open_leads %}
         <a href="{% url 'leads:detail' lead.pk %}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center small">
@@ -60,7 +60,7 @@
           <span class="rf-badge rf-badge-info">{{ lead.get_status_display }}</span>
         </a>
         {% empty %}
-        <div class="rf-empty py-4">No open leads yet.</div>
+        <div class="rf-empty py-4">No assignments yet.</div>
         {% endfor %}
       </div>
     </div>

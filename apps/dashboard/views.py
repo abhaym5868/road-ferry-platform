@@ -10,7 +10,7 @@ from apps.audit.models import AuditEvent
 from apps.clients.models import Client
 from apps.core.permissions import admin_required
 from apps.followups.models import FollowUp
-from apps.leads.models import Lead, TransportJob
+from apps.leads.models import Lead
 from apps.leads.services import scoped_leads_queryset
 from apps.tracking.models import RiderSession
 from apps.tracking.services import get_active_session
@@ -29,14 +29,11 @@ def _admin_dashboard(request):
     today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
     week_ago = now - timedelta(days=7)
 
-    total_riders = User.objects.filter(role=User.Role.RIDER, is_active=True).count()
-    online_riders = RiderSession.objects.filter(status=RiderSession.Status.ACTIVE).count()
+    total_employees = User.objects.filter(role=User.Role.RIDER, is_active=True).count()
+    online_employees = RiderSession.objects.filter(status=RiderSession.Status.ACTIVE).count()
     total_clients = Client.objects.filter(status=Client.Status.ACTIVE).count()
     open_leads = Lead.objects.exclude(status__in=[Lead.Status.WON, Lead.Status.LOST]).count()
-    won_leads = Lead.objects.filter(status=Lead.Status.WON).count()
-    active_jobs = TransportJob.objects.exclude(
-        status__in=[TransportJob.Status.DELIVERED, TransportJob.Status.CANCELLED]
-    ).count()
+    visits_today = Visit.objects.filter(visited_at__gte=today_start).count()
     pending_visits = Visit.objects.filter(status=Visit.Status.PENDING_REVIEW).count()
     overdue_followups = FollowUp.objects.filter(
         status=FollowUp.Status.PENDING, due_at__lt=now
@@ -68,12 +65,11 @@ def _admin_dashboard(request):
         "dashboard/admin_home.html",
         {
             "kpis": {
-                "total_riders": total_riders,
-                "online_riders": online_riders,
+                "total_employees": total_employees,
+                "online_employees": online_employees,
                 "total_clients": total_clients,
                 "open_leads": open_leads,
-                "won_leads": won_leads,
-                "active_jobs": active_jobs,
+                "visits_today": visits_today,
                 "pending_visits": pending_visits,
                 "overdue_followups": overdue_followups,
                 "today_distance_km": today_distance,
@@ -96,9 +92,6 @@ def _rider_dashboard(request):
     my_followups = FollowUp.objects.filter(assigned_to=user, status=FollowUp.Status.PENDING)
     overdue_followups = my_followups.filter(due_at__lt=now).count()
     my_visits = Visit.objects.filter(rider=user)[:5]
-    my_jobs = TransportJob.objects.filter(assigned_rider=user).exclude(
-        status__in=[TransportJob.Status.DELIVERED, TransportJob.Status.CANCELLED]
-    )[:5]
     return render(
         request,
         "dashboard/rider_home.html",
@@ -110,7 +103,6 @@ def _rider_dashboard(request):
             "overdue_followups": overdue_followups,
             "upcoming_followups": my_followups.order_by("due_at")[:5],
             "my_visits": my_visits,
-            "my_jobs": my_jobs,
         },
     )
 
@@ -136,8 +128,8 @@ def reports_view(request):
         )["total"]
         or 0
     )
-    total_jobs = TransportJob.objects.count()
-    delivered_jobs = TransportJob.objects.filter(status=TransportJob.Status.DELIVERED).count()
+    assignments_30d = Lead.objects.filter(created_at__gte=thirty_days_ago).count()
+    visits_30d = Visit.objects.filter(visited_at__gte=thirty_days_ago).count()
     return render(
         request,
         "dashboard/reports.html",
@@ -146,7 +138,7 @@ def reports_view(request):
             "leads_by_source": leads_by_source,
             "rider_stats": rider_stats,
             "total_distance_30d": total_distance_30d,
-            "total_jobs": total_jobs,
-            "delivered_jobs": delivered_jobs,
+            "assignments_30d": assignments_30d,
+            "visits_30d": visits_30d,
         },
     )

@@ -6,6 +6,7 @@ from .models import OrganizationSettings, PhoneVerificationOTP, RiderProfile, Us
 
 class RiderProfileInline(admin.StackedInline):
     model = RiderProfile
+    fk_name = "user"
     can_delete = False
     extra = 0
 

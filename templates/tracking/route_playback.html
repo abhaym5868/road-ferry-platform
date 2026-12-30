@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
-{% block title %}Route Playback #{{ session.pk }}{% endblock %}
-{% block page_title %}Route Playback · Session #{{ session.pk }}{% endblock %}
+{% block title %}Route History #{{ session.pk }}{% endblock %}
+{% block page_title %}Employee Route History · Session #{{ session.pk }}{% endblock %}
 {% block page_subtitle %}<div class="small text-muted">{{ session.rider.full_name }} · {{ session.started_at|date:"M d, Y H:i" }} — {{ session.ended_at|date:"M d, Y H:i"|default:"Active now" }}</div>{% endblock %}
 {% block topbar_actions %}
 {% if is_admin_user and session.status == 'ACTIVE' %}

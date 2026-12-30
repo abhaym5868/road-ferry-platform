@@ -1,0 +1,20 @@
+{
+  "id": "/",
+  "name": "Road Ferry Field Operations",
+  "short_name": "Road Ferry",
+  "description": "Employee field assignments, visits, and consent-based location tracking.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f5f7fb",
+  "theme_color": "#142b45",
+  "icons": [
+    {
+      "src": "/static/brand/app_icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

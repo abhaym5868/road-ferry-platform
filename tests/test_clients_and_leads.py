@@ -63,62 +63,54 @@ class ClientsAndLeadsTests(TestCase):
         edit_resp = self.client.get(reverse("clients:edit", args=[self.client_b.pk]))
         self.assertEqual(edit_resp.status_code, 403)
 
-    def test_both_admin_and_rider_can_create_leads_with_enquiry(self):
-        # Rider creates lead
+    def test_employee_and_admin_can_create_field_assignments(self):
+        # Employees can create field assignments in their own workspace.
         self.client.force_login(self.rider_a)
         resp_r = self.client.post(
             reverse("leads:create"),
             {
-                "lead-title": "Mumbai to Pune Steel Run",
+                "lead-title": "Visit Alpha Steel operations",
                 "lead-client": self.client_a.pk,
                 "lead-contact_name": "Ravi",
                 "lead-contact_phone": "+919800000001",
+                "lead-scheduled_for": date.today().isoformat(),
                 "lead-source": Lead.Source.FIELD_VISIT,
                 "lead-status": Lead.Status.NEW,
                 "lead-priority": Lead.Priority.HIGH,
-                "enq-pickup_location": "Thane Yard",
-                "enq-destination_location": "Pune MIDC",
-                "enq-goods_type": "Steel Coils",
-                "enq-vehicle_type": "20ft Open Truck",
-                "enq-load_quantity": "12.5",
-                "enq-load_unit": TransportEnquiry.LoadUnit.TON,
-                "enq-requested_date": date.today().isoformat(),
-                "enq-recurring_frequency": TransportEnquiry.RecurringFrequency.WEEKLY,
-                "enq-is_recurring": "on",
+                "lead-notes": "Discuss potential ferry logistics collaboration.",
             },
         )
         self.assertEqual(resp_r.status_code, 302)
-        rider_lead = Lead.objects.get(title="Mumbai to Pune Steel Run")
+        rider_lead = Lead.objects.get(title="Visit Alpha Steel operations")
         self.assertEqual(rider_lead.created_by, self.rider_a)
         self.assertEqual(rider_lead.assigned_to, self.rider_a)
-        self.assertEqual(rider_lead.enquiry.goods_type, "Steel Coils")
+        self.assertEqual(rider_lead.client, self.client_a)
+        self.assertEqual(rider_lead.scheduled_for, date.today())
+        self.assertEqual(rider_lead.notes, "Discuss potential ferry logistics collaboration.")
 
-        # Admin creates lead assigned to Rider B
+        # Admin assigns an organization visit to an employee.
         self.client.force_login(self.admin)
         resp_a = self.client.post(
             reverse("leads:create"),
             {
-                "lead-title": "Delhi Cold Chain",
+                "lead-title": "Inspect Beta Textiles site",
+                "lead-client": self.client_b.pk,
                 "lead-contact_name": "Aman",
                 "lead-contact_phone": "+919800000099",
                 "lead-source": Lead.Source.WEBSITE,
-                "lead-status": Lead.Status.WON,
+                "lead-status": Lead.Status.NEW,
                 "lead-priority": Lead.Priority.URGENT,
                 "lead-assigned_to": self.rider_b.pk,
-                "enq-pickup_location": "Noida Hub",
-                "enq-destination_location": "Jaipur Depot",
-                "enq-goods_type": "Frozen Foods",
-                "enq-vehicle_type": "Reefer Van",
-                "enq-load_quantity": "4",
-                "enq-load_unit": TransportEnquiry.LoadUnit.TON,
-                "enq-requested_date": date.today().isoformat(),
-                "enq-recurring_frequency": TransportEnquiry.RecurringFrequency.NONE,
+                "lead-scheduled_for": date.today().isoformat(),
+                "lead-notes": "Meet the operations manager and review requirements.",
             },
         )
         self.assertEqual(resp_a.status_code, 302)
-        admin_lead = Lead.objects.get(title="Delhi Cold Chain")
+        admin_lead = Lead.objects.get(title="Inspect Beta Textiles site")
         self.assertEqual(admin_lead.created_by, self.admin)
         self.assertEqual(admin_lead.assigned_to, self.rider_b)
+        self.assertEqual(admin_lead.client, self.client_b)
+        self.assertEqual(admin_lead.notes, "Meet the operations manager and review requirements.")
 
         # Rider A cannot view Rider B's lead
         self.client.force_login(self.rider_a)
@@ -128,8 +120,10 @@ class ClientsAndLeadsTests(TestCase):
         # Admin can view both
         self.client.force_login(self.admin)
         list_resp = self.client.get(reverse("leads:list"))
-        self.assertContains(list_resp, "Mumbai to Pune Steel Run")
-        self.assertContains(list_resp, "Delhi Cold Chain")
+        self.assertContains(list_resp, "Visit Alpha Steel operations")
+        self.assertContains(list_resp, "Inspect Beta Textiles site")
+        assignment_resp = self.client.get(reverse("leads:detail", args=[admin_lead.pk]))
+        self.assertContains(assignment_resp, "Navigate with Google Maps")
 
     def test_convert_won_lead_to_transport_job(self):
         lead = Lead.objects.create(

@@ -27,6 +27,10 @@ class ClientForm(StyledFormMixin, forms.ModelForm):
 
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["company_name"].label = "Organization name"
+        self.fields["contact_person"].label = "Primary contact"
+        self.fields["assigned_rider"].label = "Account owner"
+        self.fields["notes"].label = "Organization notes"
         if user and user.is_admin_role:
             self.fields["assigned_rider"].queryset = User.objects.filter(
                 role=User.Role.RIDER, is_active=True

@@ -11,7 +11,7 @@ from apps.audit.models import Notification
 from apps.audit.services import log_audit_event, notify_user
 from apps.core.permissions import admin_required
 
-from .forms import ConvertJobForm, LeadForm, LeadNoteForm, TransportEnquiryForm, TransportJobStatusForm
+from .forms import ConvertJobForm, LeadForm, LeadNoteForm, TransportJobStatusForm
 from .models import Lead, TransportJob
 from .services import LeadError, can_edit_lead, convert_lead_to_job, scoped_leads_queryset
 
@@ -53,50 +53,38 @@ def lead_list_view(request):
 @login_required
 def lead_create_view(request):
     lead_form = LeadForm(request.POST or None, user=request.user, prefix="lead")
-    enquiry_form = TransportEnquiryForm(request.POST or None, prefix="enq")
     if request.method == "POST" and lead_form.is_valid():
-        include_enquiry = any(
-            (request.POST.get(f"enq-{field}") or "").strip()
-            for field in ("pickup_location", "destination_location", "goods_type")
-        )
-        if include_enquiry and not enquiry_form.is_valid():
-            messages.error(request, "Please fix the errors in the transport enquiry details.")
-        else:
-            with transaction.atomic():
-                lead = lead_form.save(commit=False)
-                lead.created_by = request.user
-                if not request.user.is_admin_role:
-                    lead.assigned_to = request.user
-                if lead.status == Lead.Status.WON and lead.won_at is None:
-                    lead.won_at = timezone.now()
-                lead.save()
-                if include_enquiry:
-                    enquiry = enquiry_form.save(commit=False)
-                    enquiry.lead = lead
-                    enquiry.save()
-                log_audit_event(
-                    action="LEAD_CREATED",
-                    actor=request.user,
-                    request=request,
-                    target_type="Lead",
-                    target_id=lead.pk,
-                    description=f"Created lead {lead.lead_code}: {lead.title}",
+        with transaction.atomic():
+            lead = lead_form.save(commit=False)
+            lead.created_by = request.user
+            if not request.user.is_admin_role:
+                lead.assigned_to = request.user
+            if lead.status == Lead.Status.WON and lead.won_at is None:
+                lead.won_at = timezone.now()
+            lead.save()
+            log_audit_event(
+                action="LEAD_CREATED",
+                actor=request.user,
+                request=request,
+                target_type="Lead",
+                target_id=lead.pk,
+                description=f"Created field assignment {lead.lead_code}: {lead.title}",
+            )
+            if lead.assigned_to and lead.assigned_to_id != request.user.pk:
+                notify_user(
+                    recipient=lead.assigned_to,
+                    title=f"Assignment Assigned: {lead.lead_code}",
+                    message=lead.title,
+                    notification_type=Notification.Type.LEAD_ASSIGNED,
+                    link_url=f"/leads/{lead.pk}/",
                 )
-                if lead.assigned_to and lead.assigned_to_id != request.user.pk:
-                    notify_user(
-                        recipient=lead.assigned_to,
-                        title=f"Lead Assigned: {lead.lead_code}",
-                        message=lead.title,
-                        notification_type=Notification.Type.LEAD_ASSIGNED,
-                        link_url=f"/leads/{lead.pk}/",
-                    )
-            messages.success(request, f"Lead {lead.lead_code} created.")
-            return redirect("leads:detail", pk=lead.pk)
+        messages.success(request, f"Assignment {lead.lead_code} created.")
+        return redirect("leads:detail", pk=lead.pk)
 
     return render(
         request,
         "leads/lead_form.html",
-        {"lead_form": lead_form, "enquiry_form": enquiry_form, "is_edit": False},
+        {"lead_form": lead_form, "is_edit": False},
     )
 
 
@@ -155,53 +143,38 @@ def lead_edit_view(request, pk: int):
     lead = get_object_or_404(Lead, pk=pk)
     if not can_edit_lead(request.user, lead):
         raise PermissionDenied("You do not have permission to edit this lead.")
-    enquiry_instance = getattr(lead, "enquiry", None)
     lead_form = LeadForm(request.POST or None, instance=lead, user=request.user, prefix="lead")
-    enquiry_form = TransportEnquiryForm(
-        request.POST or None, instance=enquiry_instance, prefix="enq"
-    )
     if request.method == "POST" and lead_form.is_valid():
-        include_enquiry = enquiry_instance is not None or any(
-            (request.POST.get(f"enq-{field}") or "").strip()
-            for field in ("pickup_location", "destination_location", "goods_type")
-        )
-        if include_enquiry and not enquiry_form.is_valid():
-            messages.error(request, "Please correct the transport enquiry details.")
-        else:
-            prev_assignee_id = lead.assigned_to_id
-            prev_status = lead.status
-            with transaction.atomic():
-                lead = lead_form.save(commit=False)
-                if lead.status == Lead.Status.WON and lead.won_at is None:
-                    lead.won_at = timezone.now()
-                lead.save()
-                if include_enquiry:
-                    enq = enquiry_form.save(commit=False)
-                    enq.lead = lead
-                    enq.save()
-                log_audit_event(
-                    action="LEAD_UPDATED",
-                    actor=request.user,
-                    request=request,
-                    target_type="Lead",
-                    target_id=lead.pk,
-                    description=f"Updated lead {lead.lead_code} ({prev_status} -> {lead.status}).",
+        prev_assignee_id = lead.assigned_to_id
+        prev_status = lead.status
+        with transaction.atomic():
+            lead = lead_form.save(commit=False)
+            if lead.status == Lead.Status.WON and lead.won_at is None:
+                lead.won_at = timezone.now()
+            lead.save()
+            log_audit_event(
+                action="LEAD_UPDATED",
+                actor=request.user,
+                request=request,
+                target_type="Lead",
+                target_id=lead.pk,
+                description=f"Updated assignment {lead.lead_code} ({prev_status} -> {lead.status}).",
+            )
+            if lead.assigned_to and lead.assigned_to_id != prev_assignee_id:
+                notify_user(
+                    recipient=lead.assigned_to,
+                    title=f"Assignment Assigned: {lead.lead_code}",
+                    message=lead.title,
+                    notification_type=Notification.Type.LEAD_ASSIGNED,
+                    link_url=f"/leads/{lead.pk}/",
                 )
-                if lead.assigned_to and lead.assigned_to_id != prev_assignee_id:
-                    notify_user(
-                        recipient=lead.assigned_to,
-                        title=f"Lead Assigned: {lead.lead_code}",
-                        message=lead.title,
-                        notification_type=Notification.Type.LEAD_ASSIGNED,
-                        link_url=f"/leads/{lead.pk}/",
-                    )
-            messages.success(request, f"Lead {lead.lead_code} updated.")
-            return redirect("leads:detail", pk=lead.pk)
+        messages.success(request, f"Assignment {lead.lead_code} updated.")
+        return redirect("leads:detail", pk=lead.pk)
 
     return render(
         request,
         "leads/lead_form.html",
-        {"lead_form": lead_form, "enquiry_form": enquiry_form, "is_edit": True, "lead": lead},
+        {"lead_form": lead_form, "is_edit": True, "lead": lead},
     )
 
 

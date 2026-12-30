@@ -46,70 +46,6 @@ class EmailLoginForm(StyledFormMixin, forms.Form):
         return cleaned
 
 
-class RiderSignupForm(StyledFormMixin, forms.Form):
-    """Self-registration form for Riders only (never accepts role/privilege fields)."""
-
-    full_name = forms.CharField(
-        max_length=150,
-        widget=forms.TextInput(attrs={"placeholder": "Full name", "autocomplete": "name"}),
-    )
-    email = forms.EmailField(
-        widget=forms.EmailInput(attrs={"placeholder": "you@example.com", "autocomplete": "email"}),
-    )
-    phone = forms.CharField(
-        max_length=20,
-        validators=[phone_validator],
-        help_text="Format: +919876543210",
-        widget=forms.TextInput(attrs={"placeholder": "+919876543210", "autocomplete": "tel"}),
-    )
-    vehicle_type = forms.CharField(
-        max_length=64,
-        required=False,
-        widget=forms.TextInput(attrs={"placeholder": "e.g. Bike, Tata Ace, Bolero Pickup"}),
-    )
-    vehicle_number = forms.CharField(
-        max_length=32,
-        required=False,
-        widget=forms.TextInput(attrs={"placeholder": "e.g. GJ05AB1234"}),
-    )
-    password1 = forms.CharField(
-        label="Password",
-        help_text="Minimum 10 characters.",
-        widget=forms.PasswordInput(attrs={"placeholder": "Create a strong password", "autocomplete": "new-password"}),
-    )
-    password2 = forms.CharField(
-        label="Confirm Password",
-        widget=forms.PasswordInput(attrs={"placeholder": "Re-enter password", "autocomplete": "new-password"}),
-    )
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self._apply_bootstrap()
-
-    def clean_email(self):
-        email = self.cleaned_data["email"].strip().lower()
-        if User.objects.filter(email=email).exists():
-            raise forms.ValidationError("An account with this email already exists.")
-        return email
-
-    def clean_phone(self):
-        phone = self.cleaned_data["phone"].strip()
-        if User.objects.filter(phone=phone).exists():
-            raise forms.ValidationError("An account with this phone number already exists.")
-        return phone
-
-    def clean(self):
-        cleaned = super().clean()
-        p1 = cleaned.get("password1")
-        p2 = cleaned.get("password2")
-        if p1 and p2:
-            if p1 != p2:
-                self.add_error("password2", "Passwords do not match.")
-            else:
-                validate_password(p1)
-        return cleaned
-
-
 class OTPVerifyForm(StyledFormMixin, forms.Form):
     code = forms.CharField(
         min_length=6,
@@ -132,18 +68,26 @@ class OTPVerifyForm(StyledFormMixin, forms.Form):
 class RiderCreateForm(StyledFormMixin, forms.Form):
     full_name = forms.CharField(max_length=150)
     email = forms.EmailField()
-    phone = forms.CharField(max_length=20, help_text="E.g. +919876543210")
-    password = forms.CharField(widget=forms.PasswordInput, help_text="Minimum 10 characters.")
-    employee_code = forms.CharField(max_length=32)
-    vehicle_number = forms.CharField(max_length=32, required=False)
-    vehicle_type = forms.CharField(max_length=64, required=False)
-    license_number = forms.CharField(max_length=64, required=False)
+    phone = forms.CharField(
+        max_length=20,
+        validators=[phone_validator],
+        help_text="E.g. +919876543210",
+    )
+    employee_code = forms.CharField(max_length=32, required=False)
+    department = forms.CharField(max_length=100, required=False)
+    designation = forms.CharField(max_length=100, required=False)
+    reporting_manager = forms.ModelChoiceField(queryset=User.objects.none(), required=False)
     home_zone = forms.CharField(max_length=100, required=False)
-    emergency_contact_name = forms.CharField(max_length=120, required=False)
-    emergency_contact_phone = forms.CharField(max_length=20, required=False)
+    notes = forms.CharField(widget=forms.Textarea, required=False)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["employee_code"].label = "Employee ID"
+        self.fields["employee_code"].help_text = "Leave blank to generate an employee ID."
+        self.fields["reporting_manager"].queryset = User.objects.filter(
+            role=User.Role.ADMIN, is_active=True
+        )
+        self.fields["home_zone"].label = "Field territory"
         self._apply_bootstrap()
 
     def clean_email(self):
@@ -159,32 +103,25 @@ class RiderCreateForm(StyledFormMixin, forms.Form):
         return phone
 
     def clean_employee_code(self):
-        code = self.cleaned_data["employee_code"].strip().upper()
-        if RiderProfile.objects.filter(employee_code=code).exists():
+        code = (self.cleaned_data["employee_code"] or "").strip().upper()
+        if code and RiderProfile.objects.filter(employee_code=code).exists():
             raise forms.ValidationError("This employee code is already assigned.")
         return code
-
-    def clean_password(self):
-        password = self.cleaned_data["password"]
-        validate_password(password)
-        return password
 
 
 class RiderEditForm(StyledFormMixin, forms.ModelForm):
     full_name = forms.CharField(max_length=150)
-    phone = forms.CharField(max_length=20)
+    phone = forms.CharField(max_length=20, validators=[phone_validator])
     is_active = forms.BooleanField(required=False)
 
     class Meta:
         model = RiderProfile
         fields = [
             "employee_code",
-            "vehicle_number",
-            "vehicle_type",
-            "license_number",
+            "department",
+            "designation",
+            "reporting_manager",
             "home_zone",
-            "emergency_contact_name",
-            "emergency_contact_phone",
             "notes",
         ]
 
@@ -194,7 +131,43 @@ class RiderEditForm(StyledFormMixin, forms.ModelForm):
             self.fields["full_name"].initial = self.instance.user.full_name
             self.fields["phone"].initial = self.instance.user.phone
             self.fields["is_active"].initial = self.instance.user.is_active
+        self.fields["employee_code"].label = "Employee ID"
+        self.fields["reporting_manager"].queryset = User.objects.filter(
+            role=User.Role.ADMIN, is_active=True
+        )
+        self.fields["home_zone"].label = "Field territory"
         self._apply_bootstrap()
+
+
+class FirstLoginPasswordForm(StyledFormMixin, forms.Form):
+    new_password1 = forms.CharField(
+        label="New password",
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+    )
+    new_password2 = forms.CharField(
+        label="Confirm new password",
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+    )
+
+    def __init__(self, *args, user: User, **kwargs):
+        self.user = user
+        super().__init__(*args, **kwargs)
+        self._apply_bootstrap()
+
+    def clean_new_password1(self):
+        password = self.cleaned_data["new_password1"]
+        validate_password(password, self.user)
+        if self.user.check_password(password):
+            raise forms.ValidationError("Choose a password different from your temporary password.")
+        return password
+
+    def clean(self):
+        cleaned = super().clean()
+        password = cleaned.get("new_password1")
+        confirmation = cleaned.get("new_password2")
+        if password and confirmation and password != confirmation:
+            self.add_error("new_password2", "Passwords do not match.")
+        return cleaned
 
 
 class OrganizationSettingsForm(StyledFormMixin, forms.ModelForm):

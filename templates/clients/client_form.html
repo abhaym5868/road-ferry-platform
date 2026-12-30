@@ -1,6 +1,6 @@
 {% extends "base.html" %}
-{% block title %}{% if is_edit %}Edit Client{% else %}Add Client{% endif %}{% endblock %}
-{% block page_title %}{% if is_edit %}Edit Client{% else %}Add Client{% endif %}{% endblock %}
+{% block title %}{% if is_edit %}Edit Organization{% else %}Add Organization{% endif %}{% endblock %}
+{% block page_title %}{% if is_edit %}Edit Organization{% else %}Add Organization{% endif %}{% endblock %}
 {% block content %}
 <div class="rf-card" style="max-width:800px;">
   <div class="rf-card-body">
@@ -16,7 +16,7 @@
         {% endfor %}
       </div>
       <div class="d-flex gap-2 mt-4">
-        <button type="submit" class="btn btn-rf-primary">Save Client</button>
+        <button type="submit" class="btn btn-rf-primary">Save Organization</button>
         <a href="{% url 'clients:list' %}" class="btn btn-outline-secondary">Cancel</a>
       </div>
     </form>

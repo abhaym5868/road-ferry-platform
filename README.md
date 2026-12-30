@@ -1,14 +1,17 @@
-# Road Ferry Platform
+# Road Ferry Field Operations
 
-Single-organization transportation operations web application built with **Python 3.12**, **Django 5.2 LTS**, **Django REST Framework**, **MySQL 8**, **Bootstrap 5**, and **Leaflet / OpenStreetMap**.
+Single-organization employee field-work platform built with **Python 3.12**, **Django 5.2 LTS**, **Django REST Framework**, **MySQL 8**, **Bootstrap 5**, and **MapLibre / OpenStreetMap**.
 
 ## Core Capabilities
 
-- **Roles & Access Control:** `Admin` (organization-wide visibility and operations) and `Rider` (field operations with restricted record visibility).
-- **Authentication & Security:** Email/password sign-in, rate-limited login & OTP requests, hashed phone verification OTPs, password reset, CSRF protection, secure cookie/HTTPS settings, private media streaming, and immutable-by-convention audit logs.
-- **Clients, Leads, Enquiries & Jobs:** Existing/prospective client directory, lead creation by **both** Admin and Rider, structured transport enquiries (pickup, destination, goods, vehicle, load quantity, requested date, recurring rules, special instructions), notes, and Admin conversion of Won leads into Transport Jobs.
-- **Active-Session-Only GPS Tracking:** Explicit consent required before going online; GPS collection stops immediately on offline or logout; server-side active-session enforcement, duplicate-ping idempotency (`client_ping_id`), accuracy/stale/speed-jump noise safeguards, Haversine distance estimation, Admin live rider map, and historical route playback.
-- **Field Visits & Selfie Evidence:** Upload/capture selfies validated by magic bytes, MIME type, size, and SHA-256 hash; optional GPS tag; private storage (S3 pre-signed URLs in production, authorized view streaming locally); Admin approve/reject workflow with notifications.
+- **Roles & Access Control:** `Admin` (organization-wide assignment, employee, and tracking visibility) and `Employee` (restricted field-work workspace).
+- **Organization & Assignment Management:** Maintain organization profiles and contacts; create field assignments with a scheduled date, owner, priority, status, and notes; employees see only records they are allowed to access.
+- **Employee Accounts:** Admin-managed employee records with unique IDs, login credentials, and active/inactive controls.
+- **Active-Session GPS Tracking:** Employees explicitly consent before going live; tracking stops on offline or logout. The server enforces active sessions, idempotent pings, GPS accuracy/stale/speed safeguards, and route playback. Admins can view live employee locations and history.
+- **Field Visits & Location Evidence:** Record marketing, industry, and follow-up visits with notes and optional GPS evidence. Admin review screens display the exact visit marker and provide a Google Maps handoff.
+- **Audit & Retention:** User actions are auditable. GPS route and audit data are not automatically purged by the application and remain available for at least 30 days unless an authorized operator deletes them.
+
+The responsive employee web app is installable on iOS and Android from the browser. Background GPS is limited by mobile browsers; a native client is needed if tracking must continue while the app is backgrounded or the phone is locked.
 - **Follow-ups & KPIs:** Scheduled follow-ups, overdue reminder command (`send_overdue_reminders`), Admin dashboard, reports, and audit trail.
 
 ## Documentation
@@ -31,7 +34,7 @@ Then in another terminal:
 docker compose exec web python manage.py createsuperuser
 ```
 
-Open `http://localhost:8000` (health probes: `/healthz/` and `/readyz/`).
+Open `http://localhost:8000` (health probes: `/healthz/` and `/readyz/`). The responsive web app can be used from mobile browsers.
 
 ## Branch Workflow
 

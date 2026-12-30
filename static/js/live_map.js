@@ -106,7 +106,7 @@
   }
   function render(reframe=false){
     const needle=query.value.trim().toLowerCase();
-    const matches=riders.filter(r=>[r.rider_name,r.vehicle_type,r.vehicle_number,r.employee_code].join(" ").toLowerCase().includes(needle));
+    const matches=riders.filter(r=>[r.rider_name,r.employee_code].join(" ").toLowerCase().includes(needle));
     const filtered={all:matches,live:matches.filter(live),delayed:matches.filter(r=>!live(r))};
     tabs.forEach(tab=>{
       tab.setAttribute("aria-pressed", String(mode===tab.dataset.mode));
@@ -120,9 +120,9 @@
     if(!visible.has(selected))selected=null;
     const keys=new Set();
     for(const r of shown){
-      const id=r.session_id, current=live(r), label=r.vehicle_type||"Vehicle unlisted";
+      const id=r.session_id, current=live(r);
       const status=!hasFix(r)?"Waiting for GPS":current?"Live":"Last known";
-      const meta=[label,r.vehicle_number].filter(Boolean).join(" · ");
+      const meta=r.employee_code ? "Employee ID "+r.employee_code : "Field employee";
       keys.add(String(id));
       let row=list.querySelector('[data-session="'+id+'"]');
       if(!row){
@@ -144,7 +144,7 @@
       const button=row.firstChild;
       button.disabled=!hasFix(r)||!map;
       button.title=[r.rider_name,meta,status,r.last_recorded_at?new Date(r.last_recorded_at).toLocaleTimeString():"",r.total_distance_km+" km"].join(" · ");
-      button.firstChild.className="vehicle-icon bi bi-"+icon(label);
+      button.firstChild.className="vehicle-icon bi bi-person-circle";
       button.querySelector("strong").textContent=r.rider_name;
       button.querySelector("small").textContent=meta;
       button.querySelector(".fix-details").textContent=r.last_recorded_at?
@@ -163,16 +163,16 @@
       }
       const pin=marker.getElement();
       pin.classList.toggle("delayed",!current);
-      pin.firstChild.className="bi bi-"+icon(label);
+      pin.firstChild.className="bi bi-person-fill";
       pin.title=button.title;
       pin.setAttribute("aria-label",button.title);
       move(marker,point(r));
       if(id===selected && current && !map.isMoving() && map.getCenter().distanceTo(point(r))>1)map.easeTo({center:point(r),duration:duration()});
     }
     for(const row of [...list.children])if(!keys.has(row.dataset.session))row.remove();
-    if(!shown.length)list.append(make("p","directory-empty",failed?"Refresh to reconnect.":riders.length?"No matching riders.":"No open rider sessions."));
+    if(!shown.length)list.append(make("p","directory-empty",failed?"Refresh to reconnect.":riders.length?"No matching employees.":"No employees are live."));
     el("fit-fleet").disabled=!visible.size||!map;
-    hint(failed?"Fleet feed unavailable":!visible.size?(shown.length?"Waiting for GPS":"No locations to display"):"");
+    hint(failed?"Employee location feed unavailable":!visible.size?(shown.length?"Waiting for GPS":"No locations to display"):"");
     if(initial||reframe)fit();
     highlight();
   }

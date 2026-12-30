@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% block title %}Leads & Enquiries{% endblock %}
-{% block page_title %}Leads & Transport Enquiries{% endblock %}
+{% block title %}Field Assignments{% endblock %}
+{% block page_title %}Field Assignments{% endblock %}
 {% block topbar_actions %}
-<a href="{% url 'leads:create' %}" class="btn btn-sm btn-rf-primary"><i class="bi bi-plus-lg me-1"></i>New Lead</a>
+<a href="{% url 'leads:create' %}" class="btn btn-sm btn-rf-primary"><i class="bi bi-plus-lg me-1"></i>New Assignment</a>
 {% endblock %}
 {% block content %}
 <div class="rf-card">
@@ -22,20 +22,21 @@
   </div>
   <div class="table-responsive">
     <table class="table rf-table mb-0">
-      <thead><tr><th>Lead</th><th>Contact</th><th>Route</th><th>Status</th><th>Priority</th><th>Assigned</th><th></th></tr></thead>
+      <thead><tr><th>Assignment</th><th>Organization / Contact</th><th>Scheduled</th><th>Details</th><th>Status</th><th>Employee</th><th></th></tr></thead>
       <tbody>
       {% for lead in page_obj %}
         <tr>
           <td><a href="{% url 'leads:detail' lead.pk %}" class="fw-semibold text-decoration-none">{{ lead.title }}</a><div class="small text-muted tabular-nums">{{ lead.lead_code }} · {{ lead.get_source_display }}</div></td>
-          <td class="small">{{ lead.contact_name }}<div class="text-muted">{{ lead.contact_phone }}</div></td>
-          <td class="small">{% if lead.enquiry %}{{ lead.enquiry.pickup_city|default:lead.enquiry.pickup_location }} → {{ lead.enquiry.destination_city|default:lead.enquiry.destination_location }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
+          <td class="small">{{ lead.client.company_name|default:"—" }}<div class="text-muted">{{ lead.contact_name }} · {{ lead.contact_phone }}</div></td>
+          <td class="small">{{ lead.scheduled_for|date:"M d, Y"|default:"—" }}</td>
+          <td class="small">{{ lead.notes|default:"—"|truncatechars:90 }}</td>
           <td><span class="rf-badge {% if lead.status == 'WON' %}rf-badge-success{% elif lead.status == 'LOST' %}rf-badge-danger{% else %}rf-badge-info{% endif %}">{{ lead.get_status_display }}</span></td>
           <td><span class="rf-badge {% if lead.priority == 'URGENT' %}rf-badge-danger{% elif lead.priority == 'HIGH' %}rf-badge-warning{% else %}rf-badge-neutral{% endif %}">{{ lead.get_priority_display }}</span></td>
           <td class="small">{{ lead.assigned_to.full_name|default:"Unassigned" }}</td>
           <td class="text-end"><a href="{% url 'leads:detail' lead.pk %}" class="btn btn-sm btn-outline-secondary">Open</a></td>
         </tr>
       {% empty %}
-        <tr><td colspan="7"><div class="rf-empty"><i class="bi bi-funnel"></i>No leads match your filter.</div></td></tr>
+        <tr><td colspan="7"><div class="rf-empty"><i class="bi bi-clipboard2-check"></i>No assignments match your filter.</div></td></tr>
       {% endfor %}
       </tbody>
     </table>

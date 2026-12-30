@@ -1,6 +1,6 @@
 <section class="rf-card fleet-panel {% if compact %}compact mb-4{% endif %}">
   <div class="fleet-heading">
-    <h2>{% if compact %}Live fleet{% else %}Rider locations{% endif %}</h2>
+    <h2>{% if compact %}Live employees{% else %}Employee locations{% endif %}</h2>
     <span id="fleet-state" class="feed-state">Connecting</span>
     <span id="map-time"></span>
     <button class="map-action" id="refresh-fleet" type="button" aria-label="Refresh fleet" title="Refresh fleet"><i class="bi bi-arrow-clockwise"></i></button>
@@ -8,13 +8,13 @@
   </div>
   <div class="fleet-layout">
     <div class="map-stage">
-      <div id="rf-live-map" aria-label="Map of rider locations"></div>
+      <div id="rf-live-map" aria-label="Map of employee locations"></div>
       <button id="fit-fleet" type="button" class="map-action"><i class="bi bi-bounding-box"></i> Fit fleet</button>
       <div class="map-message" id="map-message" role="status" hidden></div>
     </div>
     <aside class="fleet-directory">
       <div class="directory-tools">
-        <label class="search-riders"><i class="bi bi-search"></i><input type="search" aria-label="Search by rider, vehicle or registration" id="rider-query" placeholder="Search rider or vehicle"></label>
+        <label class="search-riders"><i class="bi bi-search"></i><input type="search" aria-label="Search employees" id="rider-query" placeholder="Search employee"></label>
         <div class="fleet-tabs">
           <button type="button" data-mode="all" aria-pressed="true">All <span></span></button>
           <button type="button" data-mode="live" aria-pressed="false">Live <span></span></button>

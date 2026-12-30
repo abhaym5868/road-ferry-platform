@@ -1,8 +1,7 @@
 {% extends "base.html" %}
-{% block title %}{% if is_edit %}Edit Rider{% else %}Add Rider{% endif %}{% endblock %}
-{% block page_title %}{% if is_edit %}Edit Rider{% else %}Add New Rider{% endif %}{% endblock %}
+{% block title %}{% if is_edit %}Edit Employee{% else %}Add Employee{% endif %}{% endblock %}
+{% block page_title %}{% if is_edit %}Edit Employee{% else %}Create Employee Account{% endif %}{% endblock %}
 {% block content %}
-<datalist id="rf-types"><option value="Bike"><option value="Three-wheeler"><option value="Tata Ace"><option value="Bolero Pickup"><option value="Mini truck"><option value="Truck"><option value="Trailer"></datalist>
 <div class="rf-card" style="max-width:780px;">
   <div class="rf-card-body">
     <form method="post" novalidate data-loading-submit>
@@ -10,6 +9,7 @@
       {% if form.non_field_errors %}<div class="alert alert-danger small">{{ form.non_field_errors }}</div>{% endif %}
       <div class="row g-3">
         {% for field in form %}
+        {% if field.name not in 'vehicle_number vehicle_type license_number' %}
         <div class="{% if field.name == 'notes' %}col-12{% else %}col-md-6{% endif %}">
           {% if field.field.widget.input_type == 'checkbox' %}
             <div class="form-check mt-4">{{ field }} <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label></div>
@@ -20,14 +20,14 @@
           {% endif %}
           {% if field.errors %}<div class="text-danger small mt-1">{{ field.errors|join:" " }}</div>{% endif %}
         </div>
+        {% endif %}
         {% endfor %}
       </div>
       <div class="d-flex gap-2 mt-4">
-        <button type="submit" class="btn btn-rf-primary">{% if is_edit %}Save Changes{% else %}Create Rider{% endif %}</button>
+        <button type="submit" class="btn btn-rf-primary">{% if is_edit %}Save Changes{% else %}Create Employee{% endif %}</button>
         <a href="{% url 'accounts:rider_list' %}" class="btn btn-outline-secondary">Cancel</a>
       </div>
     </form>
-    <script>document.querySelector('[name="vehicle_type"]')?.setAttribute("list","rf-types")</script>
   </div>
 </div>
 {% endblock %}
