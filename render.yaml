@@ -1,0 +1,52 @@
+# Render Blueprint for temporary HTTPS mobile UI preview (non-production).
+# Uses config.settings.preview (SQLite + local private media + WhiteNoise + fail-closed SMS).
+# Note: Free-tier storage is ephemeral across restarts/redeploys and spins down when idle.
+# For real production, use config.settings.production with managed MySQL (TLS), private S3,
+# SMTP, and a configured SMS provider.
+
+services:
+  - type: web
+    name: road-ferry-preview
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz/
+    autoDeploy: false
+    envVars:
+      - key: PORT
+        value: "8000"
+      - key: DJANGO_ENV
+        value: preview
+      - key: DJANGO_SETTINGS_MODULE
+        value: config.settings.preview
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DJANGO_DEBUG
+        value: "False"
+      - key: DB_ENGINE
+        value: django.db.backends.sqlite3
+      - key: PREVIEW_DB_PATH
+        value: /app/preview_data/db.sqlite3
+      - key: STORAGE_BACKEND
+        value: local
+      - key: SMS_BACKEND
+        value: disabled
+      - key: OTP_DEBUG_SHOW_CODE
+        value: "False"
+      - key: WAIT_FOR_DB
+        value: "false"
+      - key: RUN_MIGRATIONS
+        value: "true"
+      - key: RUN_COLLECTSTATIC
+        value: "true"
+      - key: SECURE_SSL_REDIRECT
+        value: "True"
+      - key: SESSION_COOKIE_SECURE
+        value: "True"
+      - key: CSRF_COOKIE_SECURE
+        value: "True"
+      - key: SECURE_HSTS_SECONDS
+        value: "3600"
+      - key: LOG_LEVEL
+        value: INFO
