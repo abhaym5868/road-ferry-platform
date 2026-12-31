@@ -1,6 +1,4 @@
-"""Test settings — uses MySQL when DB_ENGINE is explicitly set to mysql (CI),
-or fast isolated SQLite when running local unit tests without MySQL.
-"""
+"""Use explicitly selected PostgreSQL or MySQL in CI, otherwise isolated SQLite."""
 
 import secrets
 import tempfile
@@ -33,7 +31,7 @@ STORAGES = {
     },
 }
 
-if os.environ.get("DB_ENGINE", "") != "django.db.backends.mysql":
+if os.environ.get("DB_ENGINE", "") not in {"django.db.backends.mysql", "django.db.backends.postgresql"}:
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.sqlite3",

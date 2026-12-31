@@ -11,7 +11,11 @@ services:
     ports:
       - "127.0.0.1:8000:8000"
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8000/readyz/ || exit 1"]
+      test:
+        - CMD-SHELL
+        - >-
+          curl -fsS -H "Host: $${DJANGO_ALLOWED_HOSTS%%,*}" -H "X-Forwarded-Proto: https"
+          http://127.0.0.1:8000/readyz/ | grep -q '"status": "ready"' || exit 1
       interval: 20s
       timeout: 5s
       retries: 5

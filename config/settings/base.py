@@ -130,7 +130,7 @@ DB_NAME = os.environ.get("DB_NAME", "road_ferry")
 DB_USER = os.environ.get("DB_USER", "road_ferry_app")
 DB_PASSWORD = os.environ.get("DB_PASSWORD", "")
 DB_HOST = os.environ.get("DB_HOST", "db")
-DB_PORT = os.environ.get("DB_PORT", "3306")
+DB_PORT = os.environ.get("DB_PORT", "5432" if DB_ENGINE == "django.db.backends.postgresql" else "3306")
 DB_CONN_MAX_AGE = env_int("DB_CONN_MAX_AGE", 60)
 
 _mysql_options: dict = {
@@ -154,6 +154,21 @@ DATABASES = {
         "OPTIONS": _mysql_options if DB_ENGINE == "django.db.backends.mysql" else {},
     }
 }
+
+def configure_postgres(database):
+    """Require an explicit endpoint and verify its certificate in deployed environments."""
+    database.update(
+        HOST=env_required("DB_HOST"),
+        NAME=env_required("DB_NAME"),
+        USER=env_required("DB_USER"),
+        PASSWORD=env_required("DB_PASSWORD"),
+        OPTIONS={
+            "sslmode": "verify-full",
+            "sslrootcert": os.environ.get("DB_SSL_ROOT_CERT", "/etc/ssl/certs/rds-global.pem"),
+            "connect_timeout": 10,
+        },
+    )
+
 
 # Caching (LocMem default; override with Redis/Memcached in scaled deployments)
 CACHES = {
@@ -207,7 +222,8 @@ if STORAGE_BACKEND == "s3":
                 "bucket_name": os.environ.get("AWS_STORAGE_BUCKET_NAME", ""),
                 "region_name": os.environ.get("AWS_S3_REGION_NAME", "ap-south-1"),
                 "signature_version": os.environ.get("AWS_S3_SIGNATURE_VERSION", "s3v4"),
-                "default_acl": "private",
+                # BucketOwnerEnforced buckets reject per-object ACLs.
+                "default_acl": None,
                 "querystring_auth": True,
                 "querystring_expire": env_int("AWS_QUERYSTRING_EXPIRE", 300),
                 "file_overwrite": False,

@@ -32,7 +32,8 @@ docker compose -f "$COMPOSE_FILE" up -d --remove-orphans
 
 echo "[${DEPLOY_ENV}] Verifying readiness endpoint..."
 for i in $(seq 1 12); do
-  if curl -fsS http://127.0.0.1:8000/readyz/ >/dev/null 2>&1; then
+  container_id="$(docker compose -f "$COMPOSE_FILE" ps -q web)"
+  if [[ -n "$container_id" && "$(docker inspect --format '{{.State.Health.Status}}' "$container_id")" == healthy ]]; then
     echo "$APP_IMAGE" > "$STATE_FILE"
     echo "[${DEPLOY_ENV}] Deployment healthy: ${APP_IMAGE}"
     exit 0

@@ -48,6 +48,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /app
 
+RUN curl --fail --silent --show-error --retry 3 --proto '=https' \
+    https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem \
+    -o /etc/ssl/certs/rds-global.pem \
+    && grep -q 'BEGIN CERTIFICATE' /etc/ssl/certs/rds-global.pem
+
 COPY --from=builder /opt/venv /opt/venv
 COPY --chown=appuser:appgroup manage.py pyproject.toml ./
 COPY --chown=appuser:appgroup config ./config
@@ -65,7 +70,7 @@ USER appuser
 EXPOSE 8000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-    CMD curl -fsS http://127.0.0.1:${PORT}/healthz/ || exit 1
+    CMD host="${DJANGO_ALLOWED_HOSTS:-localhost}"; curl -fsS -H "Host: ${host%%,*}" -H "X-Forwarded-Proto: https" http://127.0.0.1:${PORT}/healthz/ | grep -q '"status": "ok"' || exit 1
 
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
 CMD ["gunicorn", "config.wsgi:application", \

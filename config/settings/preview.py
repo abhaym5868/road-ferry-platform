@@ -1,4 +1,4 @@
-"""HTTPS mobile UI preview settings (e.g. Render) without S3, SMTP, or SMS.
+"""HTTPS mobile UI preview settings with optional external database and S3.
 
 Keeps config.settings.production strict while allowing a non-production HTTPS
 preview with DEBUG=False, WhiteNoise static serving, fail-closed SMS, and
@@ -39,11 +39,13 @@ MIDDLEWARE = [
     *MIDDLEWARE[1:],
 ]
 
-# Database: default to SQLite for lightweight preview; still supports MySQL if configured
+# Never silently create an empty SQLite database when an external engine is misspelled.
 if DB_ENGINE == "django.db.backends.mysql":
     DATABASES["default"]["PASSWORD"] = env_required("DB_PASSWORD")
     DATABASES["default"].setdefault("OPTIONS", {}).setdefault("ssl", {"ssl_mode": "REQUIRED"})
-else:
+elif DB_ENGINE == "django.db.backends.postgresql":
+    configure_postgres(DATABASES["default"])
+elif DB_ENGINE == "django.db.backends.sqlite3":
     _preview_db_path = Path(
         os.environ.get("PREVIEW_DB_PATH", str(BASE_DIR / "preview_data" / "db.sqlite3"))
     )
@@ -55,8 +57,12 @@ else:
         }
     }
 
-# Static files via WhiteNoise; keep uploaded media private (local disk unless S3 configured)
-if STORAGE_BACKEND != "s3":
+else:
+    raise ImproperlyConfigured("Unsupported DB_ENGINE for preview.")
+
+if STORAGE_BACKEND == "s3":
+    env_required("AWS_STORAGE_BUCKET_NAME")
+elif STORAGE_BACKEND == "local":
     PRIVATE_MEDIA_ROOT.mkdir(parents=True, exist_ok=True)
     STORAGES = {
         "default": {
@@ -70,6 +76,9 @@ if STORAGE_BACKEND != "s3":
             "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
         },
     }
+
+else:
+    raise ImproperlyConfigured("STORAGE_BACKEND must be local or s3.")
 
 # HTTPS & cookie hardening (exempt health probes from HTTP->HTTPS redirect for platform checks)
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")

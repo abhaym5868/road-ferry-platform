@@ -1,6 +1,5 @@
 from decimal import Decimal
 
-from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
@@ -145,10 +144,7 @@ def selfie_media_view(request, pk: int):
     if not evidence.image:
         raise Http404("Selfie file missing.")
 
-    if getattr(settings, "STORAGE_BACKEND", "local") == "s3":
-        # Redirect to short-lived pre-signed private S3 URL
-        return redirect(evidence.image.url)
-
+    # Serve through the same authorized origin even when the underlying file is in S3.
     try:
         file_handle = evidence.image.open("rb")
     except FileNotFoundError as exc:

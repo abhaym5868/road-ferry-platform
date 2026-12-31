@@ -14,6 +14,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  aws-check:
+    uses: ./.github/workflows/aws-check.yml
+
   quality-and-tests:
     name: Lint, Security & MySQL Tests
     runs-on: ubuntu-latest
@@ -99,7 +102,7 @@ jobs:
 
   docker-build:
     name: Build Docker Image (Post-Check)
-    needs: [quality-and-tests]
+    needs: [quality-and-tests, aws-check]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

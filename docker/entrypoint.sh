@@ -2,11 +2,12 @@
 set -euo pipefail
 
 if [[ "${WAIT_FOR_DB:-false}" == "true" ]]; then
-  echo "Waiting for MySQL database at ${DB_HOST:-db}:${DB_PORT:-3306}..."
+  echo "Waiting for the configured database..."
   python - <<'PY'
 import os, socket, sys, time
 host = os.environ.get("DB_HOST", "db")
-port = int(os.environ.get("DB_PORT", "3306"))
+default_port = "5432" if os.environ.get("DB_ENGINE") == "django.db.backends.postgresql" else "3306"
+port = int(os.environ.get("DB_PORT", default_port))
 deadline = time.time() + int(os.environ.get("DB_WAIT_TIMEOUT", "60"))
 while True:
     try:

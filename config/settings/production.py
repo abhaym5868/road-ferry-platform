@@ -1,4 +1,4 @@
-"""Production settings for Road Ferry Platform (AWS EC2 + RDS MySQL + S3)."""
+"""Production settings for Road Ferry Platform (AWS EC2 + RDS PostgreSQL or MySQL + S3)."""
 
 from .base import *
 
@@ -18,15 +18,19 @@ MIDDLEWARE = [
     *MIDDLEWARE[1:],
 ]
 
-# Database must be explicitly configured with MySQL in production
+# Require encrypted database connections in production.
 DB_PASSWORD = env_required("DB_PASSWORD")
 DATABASES["default"]["PASSWORD"] = DB_PASSWORD
 if DATABASES["default"]["ENGINE"] == "django.db.backends.mysql":
     DATABASES["default"].setdefault("OPTIONS", {}).setdefault("ssl", {"ssl_mode": "REQUIRED"})
+elif DB_ENGINE == "django.db.backends.postgresql":
+    configure_postgres(DATABASES["default"])
+else:
+    raise ImproperlyConfigured("Production requires MySQL or PostgreSQL.")
 
 # Security hardening (Nginx terminates TLS and passes X-Forwarded-Proto)
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
-USE_X_FORWARDED_HOST = True
+USE_X_FORWARDED_HOST = False
 SECURE_SSL_REDIRECT = env_bool("SECURE_SSL_REDIRECT", default=True)
 SESSION_COOKIE_SECURE = env_bool("SESSION_COOKIE_SECURE", default=True)
 CSRF_COOKIE_SECURE = env_bool("CSRF_COOKIE_SECURE", default=True)
