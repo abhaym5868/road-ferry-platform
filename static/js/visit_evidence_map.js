@@ -10,7 +10,7 @@
     container: element,
     center: [longitude, latitude],
     zoom: 16,
-    style: "https://tiles.openfreemap.org/styles/positron",
+    style: "https://tiles.openfreemap.org/styles/liberty",
     attributionControl: true,
   });
   new maplibregl.Marker({ color: "#f25832" }).setLngLat([longitude, latitude]).addTo(map);

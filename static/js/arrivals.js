@@ -43,15 +43,15 @@
       info.append(title,sub);
       row.append(info,item("span",describe(s),"stop-state"));
       if (document.querySelector("#rf-live-map,#rf-personal-map") && window.maplibregl) {
-        const locate = item("button","Locate","btn btn-sm btn-outline-secondary");
+        const locate = item("button","View map","btn btn-sm btn-outline-secondary");
         locate.type = "button";
         locate.onclick = () => window.dispatchEvent(new CustomEvent("rf:locate",{detail:s}));
         row.append(locate);
       }
-      const nav = item("a","Directions ↗","btn btn-sm btn-outline-secondary");
+      const nav = item("a","Navigate ↗","btn btn-sm btn-rf-primary");
       nav.target="_blank";
       nav.rel="noopener noreferrer";
-      nav.href="https://www.google.com/maps/dir/?api=1&destination="+s.lat+","+s.lng;
+      nav.href="https://www.google.com/maps/dir/?api=1&destination="+s.lat+","+s.lng+"&travelmode=driving&dir_action=navigate";
       row.append(nav);
       list.append(row);
     }

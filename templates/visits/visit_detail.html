@@ -15,8 +15,19 @@
             Captured: {{ visit.selfie_evidence.captured_at|date:"M d, Y H:i:s" }} · {{ visit.selfie_evidence.content_type }} · {{ visit.selfie_evidence.file_size_bytes|filesizeformat }}
           </div>
           <div class="small text-muted text-truncate" title="{{ visit.selfie_evidence.sha256_hash }}">SHA-256: {{ visit.selfie_evidence.sha256_hash|slice:":20" }}…</div>
+          {% if request.user.is_admin_role %}
+          <details class="border rounded-3 p-3 mt-3">
+            <summary class="text-danger fw-semibold">Delete photo · {{ visit.selfie_evidence.file_size_bytes|filesizeformat }}</summary>
+            <form method="post" action="{% url 'visits:delete_selfie' visit.pk visit.selfie_evidence.pk %}">
+              {% csrf_token %}
+              <p class="small mt-2">This permanently removes the image for visit #{{ visit.pk }}. The visit, GPS and review stay on file.</p>
+              <label class="d-block small mb-2"><input type="checkbox" required name="confirm" value="delete"> I understand this cannot be undone</label>
+              <button class="btn btn-danger btn-sm" type="submit">Permanently delete photo</button>
+            </form>
+          </details>
+          {% endif %}
         {% else %}
-          <div class="rf-empty">No selfie uploaded.</div>
+          <div class="rf-empty">No photo stored.</div>
         {% endif %}
       </div>
     </div>

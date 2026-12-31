@@ -172,6 +172,14 @@
     <i class="bi bi-calendar-check"></i><span>Tasks</span>
   </a>
 </nav>
+{% elif is_admin_user %}
+<nav class="rf-mobile-nav is-admin" aria-label="Mobile quick actions">
+  <a href="{% url 'dashboard:home' %}" class="{% if request.resolver_match.url_name == 'home' %}active{% endif %}"><i class="bi bi-house"></i>Home</a>
+  <a href="{% url 'tracking:live_map' %}" class="{% if request.resolver_match.url_name == 'live_map' %}active{% endif %}"><i class="bi bi-map"></i>Live map</a>
+  <a href="{% url 'leads:list' %}" class="{% if request.resolver_match.app_name == 'leads' %}active{% endif %}"><i class="bi bi-flag"></i>Leads</a>
+  <a href="{% url 'visits:list' %}" class="{% if request.resolver_match.app_name == 'visits' %}active{% endif %}"><i class="bi bi-camera"></i>Visits</a>
+  <a href="{% url 'accounts:rider_list' %}" class="{% if request.resolver_match.url_name == 'rider_list' %}active{% endif %}"><i class="bi bi-people"></i>Team</a>
+</nav>
 {% endif %}
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>

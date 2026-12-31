@@ -7,7 +7,11 @@
 {% block content %}
 <div class="rf-card">
   <div class="rf-card-header">
-    <form method="get" class="d-flex gap-2">
+    <form method="get" class="d-flex gap-2 flex-wrap align-items-center">
+      {% if photos %}
+      <strong class="small"><i class="bi bi-images"></i> {{ photos.count }} photo{{ photos.count|pluralize }} · {{ photos.size|filesizeformat }} total</strong>
+      <label class="small"><input type="checkbox" name="photos" value="1" {% if request.GET.photos %}checked{% endif %}> With photos</label>
+      {% endif %}
       <select name="status" class="form-select form-select-sm" style="width:180px;">
         <option value="">All review statuses</option>
         {% for val, label in status_choices %}<option value="{{ val }}" {% if status_filter == val %}selected{% endif %}>{{ label }}</option>{% endfor %}
@@ -27,7 +31,7 @@
           <td class="small">{% if v.client %}{{ v.client.company_name }}{% elif v.lead %}{{ v.lead.lead_code }}{% else %}{{ v.location_label|default:"—" }}{% endif %}</td>
           <td class="small">{% if v.has_gps_evidence %}<span class="rf-badge rf-badge-success"><i class="bi bi-geo-alt"></i> Tagged</span>{% else %}<span class="text-muted">Optional</span>{% endif %}</td>
           <td><span class="rf-badge {% if v.status == 'APPROVED' %}rf-badge-success{% elif v.status == 'REJECTED' %}rf-badge-danger{% else %}rf-badge-warning{% endif %}">{{ v.get_status_display }}</span></td>
-          <td class="text-end"><a href="{% url 'visits:detail' v.pk %}" class="btn btn-sm btn-outline-secondary">Inspect</a></td>
+          <td class="text-end"><a href="{% url 'visits:detail' v.pk %}" class="btn btn-sm btn-outline-secondary">Inspect{% if photos and v.has_selfie %} · {{ v.selfie_evidence.file_size_bytes|filesizeformat }}{% endif %}</a></td>
         </tr>
       {% empty %}
         <tr><td colspan="7"><div class="rf-empty"><i class="bi bi-camera"></i>No visits logged yet.</div></td></tr>

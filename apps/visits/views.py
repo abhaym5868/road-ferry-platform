@@ -6,9 +6,11 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import transaction
+from django.db.models import Count, Sum
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.views.decorators.http import require_POST
 
 from apps.audit.services import log_audit_event
 from apps.core.permissions import admin_required
@@ -27,12 +29,21 @@ def visit_list_view(request):
     status_filter = request.GET.get("status", "")
     if status_filter in Visit.Status.values:
         qs = qs.filter(status=status_filter)
+    photos = None
+    if request.user.is_admin_role:
+        photos = SelfieEvidence.objects.aggregate(count=Count("pk"), size=Sum("file_size_bytes", default=0))
+        if request.GET.get("photos"):
+            qs = qs.filter(selfie_evidence__isnull=False)
+    filters = request.GET.copy()
+    filters.pop("page", None)
     page_obj = Paginator(qs, 25).get_page(request.GET.get("page"))
     return render(
         request,
         "visits/visit_list.html",
         {
             "page_obj": page_obj,
+            "photos": photos,
+            "query_string": filters.urlencode(),
             "status_filter": status_filter,
             "status_choices": Visit.Status.choices,
         },
@@ -146,3 +157,39 @@ def selfie_media_view(request, pk: int):
     response["Cache-Control"] = "private, no-store, max-age=0"
     response["X-Content-Type-Options"] = "nosniff"
     return response
+
+
+@admin_required
+@require_POST
+def delete_selfie_view(request, pk, photo_id):
+    if request.POST.get("confirm") != "delete":
+        messages.warning(request, "Confirm permanent deletion first.")
+        return redirect("visits:detail", pk=pk)
+    try:
+        with transaction.atomic():
+            photo = get_object_or_404(
+                SelfieEvidence.objects.select_for_update(), pk=photo_id, visit_id=pk
+            )
+            name, storage = photo.image.name, photo.image.storage
+            if not name.startswith("selfies/") or SelfieEvidence.objects.filter(
+                image=name
+            ).exclude(pk=photo_id).exists():
+                raise PermissionDenied
+            size = photo.file_size_bytes
+            photo.delete()
+            log_audit_event(
+                action="VISIT_PHOTO_DELETED",
+                actor=request.user,
+                request=request,
+                target_type="Visit",
+                target_id=pk,
+                description=f"Deleted the photo for visit #{pk}.",
+                metadata={"photo_id": photo_id, "bytes": size},
+            )
+            # Remove the actual upload last. Roll back the record on local I/O errors.
+            storage.delete(name)
+    except OSError:
+        messages.error(request, "Storage unavailable. Please retry deleting the photo.")
+    else:
+        messages.success(request, "Photo removed. Visit details and review history retained.")
+    return redirect("visits:detail", pk=pk)

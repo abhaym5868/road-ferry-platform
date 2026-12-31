@@ -1,6 +1,7 @@
 """Visit selfie evidence, privacy authorization, approval workflow, follow-ups, and health checks."""
 
 from datetime import timedelta
+from unittest.mock import patch
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
@@ -114,6 +115,32 @@ class VisitsFollowupsAndHealthTests(TestCase):
                 recipient=self.rider_a, notification_type=Notification.Type.VISIT_REVIEW
             ).exists()
         )
+
+        photo = visit.selfie_evidence
+        file = photo.image
+        url = reverse("visits:delete_selfie", args=[visit.pk, photo.pk])
+        confirm = {"confirm": "delete"}
+        self.assertContains(detail_resp, url)
+        self.assertContains(self.client.get(reverse("visits:list")), "1 photo")
+        self.client.force_login(self.rider_a)
+        self.assertNotContains(self.client.get(reverse("visits:detail", args=[visit.pk])), url)
+        self.assertEqual(self.client.post(url, confirm).status_code, 403)
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get(url).status_code, 405)
+        self.client.post(url)
+        with patch.object(file.storage, "delete", side_effect=OSError):
+            self.client.post(url, confirm)
+        visit.refresh_from_db()
+        self.assertTrue(visit.has_selfie)
+        self.assertTrue(file.storage.exists(file.name))
+        self.assertEqual(self.client.post(url, confirm).status_code, 302)
+        visit.refresh_from_db()
+        self.assertFalse(visit.has_selfie)
+        self.assertFalse(file.storage.exists(file.name))
+        self.assertTrue(visit.has_gps_evidence)
+        self.assertEqual(visit.status, Visit.Status.APPROVED)
+        self.assertEqual(self.client.get(reverse("visits:selfie_media", args=[visit.pk])).status_code, 404)
+        self.assertEqual(self.client.post(url, confirm).status_code, 404)
 
     def test_overdue_followup_reminder_command(self):
         followup = FollowUp.objects.create(
