@@ -22,11 +22,13 @@ class LeadForm(StyledFormMixin, forms.ModelForm):
             "priority",
             "assigned_to",
             "notes",
+            "destination_lat",
+            "destination_lng",
         ]
 
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["title"].label = "Assignment title"
+        self.fields["title"].label = "Lead title"
         self.fields["client"].label = "Organization"
         self.fields["contact_name"].required = False
         self.fields["contact_phone"].required = False
@@ -34,11 +36,11 @@ class LeadForm(StyledFormMixin, forms.ModelForm):
         self.fields["contact_phone"].label = "Contact phone"
         self.fields["scheduled_for"].label = "Scheduled field date"
         self.fields["scheduled_for"].widget = forms.DateInput(attrs={"type": "date"})
-        self.fields["source"].label = "Assignment source"
-        self.fields["status"].label = "Assignment status"
+        self.fields["source"].label = "Lead source"
+        self.fields["status"].label = "Lead status"
         self.fields["priority"].label = "Priority"
         self.fields["assigned_to"].label = "Assigned employee"
-        self.fields["notes"].label = "Assignment details and notes"
+        self.fields["notes"].label = "Lead details and notes"
         if user and user.is_admin_role:
             self.fields["assigned_to"].queryset = User.objects.filter(
                 role=User.Role.RIDER, is_active=True
@@ -47,6 +49,8 @@ class LeadForm(StyledFormMixin, forms.ModelForm):
             self.fields["client"].queryset = Client.objects.all()
         else:
             self.fields.pop("assigned_to", None)
+            self.fields.pop("destination_lat")
+            self.fields.pop("destination_lng")
             if user:
                 from django.db.models import Q
 
@@ -55,6 +59,16 @@ class LeadForm(StyledFormMixin, forms.ModelForm):
                 )
         self.fields["client"].required = False
         self._apply_bootstrap()
+
+
+    def clean(self):
+        data = super().clean()
+        lat, lng = data.get("destination_lat"), data.get("destination_lng")
+        if (lat is None) != (lng is None):
+            self.add_error("destination_lat", "Choose a pin or enter both coordinates.")
+        elif lat is not None and not (-90 <= lat <= 90 and -180 <= lng <= 180):
+            self.add_error("destination_lat", "Latitude must be ±90 or less and longitude ±180 or less.")
+        return data
 
 
 class TransportEnquiryForm(StyledFormMixin, forms.ModelForm):

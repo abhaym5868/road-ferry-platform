@@ -6,6 +6,12 @@
     <button class="map-action" id="refresh-fleet" type="button" aria-label="Refresh fleet" title="Refresh fleet"><i class="bi bi-arrow-clockwise"></i></button>
     {% if compact %}<a class="expand-map" href="{% url 'tracking:live_map' %}">Full map <i class="bi bi-arrows-angle-expand"></i></a>{% endif %}
   </div>
+  <div class="legend-strip">
+    <span><i class="bi bi-person-fill"></i> Employee</span>
+    <span><i class="bi bi-flag-fill"></i> Destination</span>
+    <span><i class="bi bi-check-circle-fill"></i> Reached</span>
+    <span>100 m arrival zone</span>
+  </div>
   <div class="fleet-layout">
     <div class="map-stage">
       <div id="rf-live-map" aria-label="Map of employee locations"></div>
@@ -24,4 +30,5 @@
       <div id="fleet-list" data-route="{% url 'tracking:route_playback' 12345 %}"></div>
     </aside>
   </div>
+  {% include "includes/stops.html" %}
 </section>

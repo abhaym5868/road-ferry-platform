@@ -295,6 +295,10 @@ def ingest_location_ping(
         ]
     )
     _sync_rider_online_flag(rider, True)
+    if is_accepted:
+        from .arrivals import record_arrivals
+
+        record_arrivals(loc)
 
     return PingResult(
         stored=True,

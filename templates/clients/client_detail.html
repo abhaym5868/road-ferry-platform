@@ -2,8 +2,8 @@
 {% block title %}{{ client.company_name }}{% endblock %}
 {% block page_title %}{{ client.company_name }}{% endblock %}
 {% block topbar_actions %}
-<a href="{% url 'clients:edit' client.pk %}" class="btn btn-sm btn-outline-secondary">Edit</a>
-<a href="{% url 'leads:create' %}" class="btn btn-sm btn-rf-primary">+ New Assignment</a>
+{% if is_admin_user %}<a href="{% url 'clients:edit' client.pk %}" class="btn btn-sm btn-outline-secondary">Edit</a>{% endif %}
+<a href="{% url 'leads:create' %}" class="btn btn-sm btn-rf-primary">+ New Lead</a>
 {% endblock %}
 {% block content %}
 <div class="row g-3">
@@ -26,11 +26,11 @@
   </div>
   <div class="col-lg-8">
     <div class="rf-card mb-3">
-      <div class="rf-card-header"><span class="fw-semibold">Field Assignments</span></div>
+      <div class="rf-card-header"><span class="fw-semibold">Leads</span></div>
       <div class="list-group list-group-flush small">
         {% for lead in leads %}
         <a href="{% url 'leads:detail' lead.pk %}" class="list-group-item list-group-item-action d-flex justify-content-between"><span><strong>{{ lead.lead_code }}</strong> · {{ lead.title }}</span><span class="rf-badge rf-badge-info">{{ lead.get_status_display }}</span></a>
-        {% empty %}<div class="rf-empty py-3">No assignments linked yet.</div>{% endfor %}
+        {% empty %}<div class="rf-empty py-3">No leads linked yet.</div>{% endfor %}
       </div>
     </div>
   </div>

@@ -76,3 +76,13 @@ def force_stop_session_view(request, session_id: int):
         )
         messages.success(request, f"Session #{session.pk} closed.")
     return redirect("tracking:live_map")
+
+
+@login_required
+def destinations(request):
+    from django.http import JsonResponse
+
+    from .arrivals import destination_feed
+
+    return JsonResponse({"stops": destination_feed(request.user)},
+                        headers={"Cache-Control": "private, no-store"})

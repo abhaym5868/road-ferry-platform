@@ -4,7 +4,7 @@
 {% block page_title %}Operations Dashboard{% endblock %}
 {% block page_subtitle %}<div class="small text-muted">{% now "l, j F Y" %}</div>{% endblock %}
 {% block topbar_actions %}
-<a href="{% url 'leads:create' %}" class="btn btn-sm btn-rf-primary"><i class="bi bi-plus-lg me-1"></i>New Assignment</a>
+<a href="{% url 'leads:create' %}" class="btn btn-sm btn-rf-primary"><i class="bi bi-plus-lg me-1"></i>New Lead</a>
 <a href="{% url 'tracking:live_map' %}" class="btn btn-sm btn-outline-secondary d-none d-sm-inline-flex"><i class="bi bi-broadcast me-1"></i>Live employees</a>
 {% endblock %}
 {% block extra_css %}{% include "includes/map_css.html" %}{% endblock %}
@@ -32,7 +32,7 @@
   <div class="col-6 col-xl-3">
     <div class="rf-card rf-kpi">
       <div>
-        <div class="rf-kpi-label">Open Assignments</div>
+        <div class="rf-kpi-label">Open Leads</div>
         <div class="rf-kpi-value tabular-nums">{{ kpis.open_leads }}</div>
         <div class="small text-muted">+{{ kpis.leads_7d }} last 7 days</div>
       </div>
@@ -71,12 +71,12 @@
   <div class="col-lg-7">
     <div class="rf-card mb-3">
       <div class="rf-card-header">
-        <span class="fw-semibold">Recent assignments</span>
+        <span class="fw-semibold">Recent leads</span>
         <a href="{% url 'leads:list' %}" class="small text-decoration-none">View all</a>
       </div>
       <div class="table-responsive">
         <table class="table rf-table mb-0">
-          <thead><tr><th>Assignment</th><th>Status</th><th>Priority</th><th>Employee</th></tr></thead>
+          <thead><tr><th>Lead</th><th>Status</th><th>Priority</th><th>Employee</th></tr></thead>
           <tbody>
           {% for lead in recent_leads %}
             <tr>
@@ -86,7 +86,7 @@
               <td class="small">{{ lead.assigned_to.full_name|default:"Unassigned" }}</td>
             </tr>
           {% empty %}
-            <tr><td colspan="4"><div class="rf-empty py-4"><i class="bi bi-clipboard2-check"></i>No assignments yet.</div></td></tr>
+            <tr><td colspan="4"><div class="rf-empty py-4"><i class="bi bi-clipboard2-check"></i>No leads yet.</div></td></tr>
           {% endfor %}
           </tbody>
         </table>

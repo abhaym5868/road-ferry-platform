@@ -7,6 +7,8 @@ from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.cache import never_cache
+from django.views.decorators.debug import sensitive_post_parameters
 
 from apps.audit.models import Notification
 from apps.audit.services import log_audit_event, notify_user
@@ -20,6 +22,7 @@ from .forms import (
     FirstLoginPasswordForm,
     OrganizationSettingsForm,
     OTPVerifyForm,
+    ProfileForm,
     RiderCreateForm,
     RiderEditForm,
 )
@@ -93,6 +96,7 @@ def signup_view(request):
 
 
 @login_required
+@sensitive_post_parameters("new_password1", "new_password2")
 def change_temporary_password_view(request):
     if not request.user.must_change_password:
         return redirect("dashboard:home")
@@ -208,8 +212,41 @@ def verify_phone_view(request):
 
 @login_required
 def profile_view(request):
-    profile = getattr(request.user, "rider_profile", None)
-    return render(request, "accounts/profile.html", {"profile": profile})
+    user = request.user
+    form = ProfileForm(request.POST if request.method == "POST" else None, instance=user)
+    if request.method == "POST" and form.is_valid():
+        with transaction.atomic():
+            if "phone" in form.changed_data:
+                user.phone_verified = False
+                user.phone_verified_at = None
+                user.otps.filter(is_consumed=False).update(is_consumed=True)
+            user.save(update_fields=["full_name", "phone", "phone_verified", "phone_verified_at", "updated_at"])
+            log_audit_event(action="PROFILE_UPDATED", request=request, target_type="User", target_id=user.pk)
+        messages.success(request, "Your profile has been updated.")
+        return redirect("accounts:profile")
+    return render(request, "accounts/profile.html", {
+        "profile": getattr(user, "rider_profile", None), "form": form,
+    })
+
+
+@admin_required
+@never_cache
+@sensitive_post_parameters("new_password1", "new_password2")
+def employee_password(request, pk):
+    employee = get_object_or_404(User, pk=pk, role=User.Role.RIDER, is_superuser=False, is_staff=False)
+    form = FirstLoginPasswordForm(request.POST if request.method == "POST" else None, user=employee)
+    if request.method == "POST" and form.is_valid():
+        with transaction.atomic():
+            stop_rider_session(rider=employee, actor=request.user, request=request,
+                               end_reason=RiderSession.EndReason.ADMIN_CLOSED)
+            employee.set_password(form.cleaned_data["new_password1"])
+            employee.must_change_password = True
+            employee.save(update_fields=["password", "must_change_password", "updated_at"])
+            log_audit_event(action="EMPLOYEE_PASSWORD_RESET", request=request,
+                            target_type="User", target_id=employee.pk)
+        messages.success(request, "Temporary password saved. The employee must change it at sign-in.")
+        return redirect("accounts:rider_list")
+    return render(request, "accounts/employee_password.html", {"employee": employee, "form": form})
 
 
 @admin_required
@@ -292,9 +329,13 @@ def rider_edit_view(request, pk: int):
         with transaction.atomic():
             profile = form.save()
             rider_user.full_name = form.cleaned_data["full_name"]
+            if rider_user.phone != form.cleaned_data["phone"]:
+                rider_user.phone_verified = False
+                rider_user.phone_verified_at = None
+                rider_user.otps.filter(is_consumed=False).update(is_consumed=True)
             rider_user.phone = form.cleaned_data["phone"]
             rider_user.is_active = form.cleaned_data["is_active"]
-            rider_user.save(update_fields=["full_name", "phone", "is_active", "updated_at"])
+            rider_user.save(update_fields=["full_name", "phone", "phone_verified", "phone_verified_at", "is_active", "updated_at"])
             if not rider_user.is_active:
                 stop_rider_session(
                     rider=rider_user,
@@ -310,7 +351,7 @@ def rider_edit_view(request, pk: int):
                 target_id=rider_user.pk,
                 description=f"Updated rider {rider_user.email} (active={rider_user.is_active}).",
             )
-        messages.success(request, "Rider profile updated.")
+        messages.success(request, "Employee profile updated.")
         return redirect("accounts:rider_list")
     return render(
         request,

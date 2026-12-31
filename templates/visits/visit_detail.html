@@ -30,7 +30,7 @@
           <dt class="col-sm-4 text-muted">Purpose</dt><dd class="col-sm-8">{{ visit.get_purpose_display }}</dd>
           <dt class="col-sm-4 text-muted">Visited At</dt><dd class="col-sm-8 tabular-nums">{{ visit.visited_at|date:"M d, Y H:i" }}</dd>
           <dt class="col-sm-4 text-muted">Organization</dt><dd class="col-sm-8">{{ visit.client.company_name|default:"—" }}</dd>
-          <dt class="col-sm-4 text-muted">Assignment</dt><dd class="col-sm-8">{{ visit.lead.lead_code|default:"—" }}</dd>
+          <dt class="col-sm-4 text-muted">Lead</dt><dd class="col-sm-8">{{ visit.lead.lead_code|default:"—" }}</dd>
           <dt class="col-sm-4 text-muted">GPS Evidence</dt>
           <dd class="col-sm-8 tabular-nums">{% if visit.has_gps_evidence %}{{ visit.latitude }}, {{ visit.longitude }} (±{{ visit.accuracy_m|floatformat:0 }}m){% else %}Not attached{% endif %}</dd>
           {% if visit.outcome_notes %}<dt class="col-sm-4 text-muted">Notes</dt><dd class="col-sm-8">{{ visit.outcome_notes }}</dd>{% endif %}

@@ -30,6 +30,12 @@
           <dt class="col-sm-4 text-muted">Joined</dt>
           <dd class="col-sm-8">{{ user.created_at|date:"M d, Y" }}</dd>
         </dl>
+        <details class="mt-3" {% if form.errors %}open{% endif %}>
+          <summary class="btn btn-outline-secondary"><i class="bi bi-pencil"></i> Edit profile</summary>
+          <form class="mt-3" method="post">{% csrf_token %}{{ form.as_p }}
+            <button class="btn btn-rf-primary">Save profile</button>
+          </form>
+        </details>
       </div>
     </div>
   </div>
@@ -40,9 +46,9 @@
       <div class="rf-card-body">
         <dl class="row mb-0 small">
           <dt class="col-sm-5 text-muted">Employee Code</dt><dd class="col-sm-7 fw-semibold">{{ profile.employee_code }}</dd>
-          <dt class="col-sm-5 text-muted">Vehicle Number</dt><dd class="col-sm-7">{{ profile.vehicle_number|default:"—" }}</dd>
-          <dt class="col-sm-5 text-muted">Vehicle Type</dt><dd class="col-sm-7">{{ profile.vehicle_type|default:"—" }}</dd>
-          <dt class="col-sm-5 text-muted">Home Zone</dt><dd class="col-sm-7">{{ profile.home_zone|default:"—" }}</dd>
+          <dt class="col-sm-5 text-muted">Department</dt><dd class="col-sm-7">{{ profile.department|default:"—" }}</dd>
+          <dt class="col-sm-5 text-muted">Designation</dt><dd class="col-sm-7">{{ profile.designation|default:"—" }}</dd>
+          <dt class="col-sm-5 text-muted">Field territory</dt><dd class="col-sm-7">{{ profile.home_zone|default:"—" }}</dd>
           <dt class="col-sm-5 text-muted">Emergency Contact</dt><dd class="col-sm-7">{{ profile.emergency_contact_name|default:"—" }} {{ profile.emergency_contact_phone }}</dd>
         </dl>
       </div>

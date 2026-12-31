@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{% if is_edit %}Edit Employee{% else %}Add Employee{% endif %}{% endblock %}
 {% block page_title %}{% if is_edit %}Edit Employee{% else %}Create Employee Account{% endif %}{% endblock %}
+{% block topbar_actions %}{% if is_edit %}<a class="btn btn-outline-secondary" href="{% url 'accounts:employee_password' rider_user.pk %}">Reset password</a>{% endif %}{% endblock %}
 {% block content %}
 <div class="rf-card" style="max-width:780px;">
   <div class="rf-card-body">

@@ -45,7 +45,8 @@
             {% elif r.rider_profile.is_online %}<span class="rf-badge rf-badge-success"><span class="rf-pulse-dot"></span> Online</span>
             {% else %}<span class="rf-badge rf-badge-neutral">Offline</span>{% endif %}
           </td>
-          <td class="text-end"><a href="{% url 'accounts:rider_edit' r.pk %}" class="btn btn-sm btn-outline-secondary">Edit</a></td>
+          <td class="text-end"><a href="{% url 'accounts:rider_edit' r.pk %}" class="btn btn-sm btn-outline-secondary">Edit</a>
+          <a class="btn btn-sm btn-outline-secondary" href="{% url 'accounts:employee_password' r.pk %}"><i class="bi bi-key"></i> Reset password</a></td>
         </tr>
       {% empty %}
         <tr><td colspan="7"><div class="rf-empty"><i class="bi bi-people"></i><div>No employees found. Create an employee account to assign field work.</div></div></td></tr>

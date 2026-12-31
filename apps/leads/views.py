@@ -68,17 +68,17 @@ def lead_create_view(request):
                 request=request,
                 target_type="Lead",
                 target_id=lead.pk,
-                description=f"Created field assignment {lead.lead_code}: {lead.title}",
+                description=f"Created lead {lead.lead_code}: {lead.title}",
             )
             if lead.assigned_to and lead.assigned_to_id != request.user.pk:
                 notify_user(
                     recipient=lead.assigned_to,
-                    title=f"Assignment Assigned: {lead.lead_code}",
+                    title=f"Lead Assigned: {lead.lead_code}",
                     message=lead.title,
                     notification_type=Notification.Type.LEAD_ASSIGNED,
                     link_url=f"/leads/{lead.pk}/",
                 )
-        messages.success(request, f"Assignment {lead.lead_code} created.")
+        messages.success(request, f"Lead {lead.lead_code} created.")
         return redirect("leads:detail", pk=lead.pk)
 
     return render(
@@ -139,14 +139,19 @@ def lead_detail_view(request, pk: int):
 
 
 @login_required
+@transaction.atomic
 def lead_edit_view(request, pk: int):
-    lead = get_object_or_404(Lead, pk=pk)
+    lead = get_object_or_404(Lead.objects.select_for_update(), pk=pk)
+    prev_assignee_id = lead.assigned_to_id
+    prev_status = lead.status
     if not can_edit_lead(request.user, lead):
         raise PermissionDenied("You do not have permission to edit this lead.")
     lead_form = LeadForm(request.POST or None, instance=lead, user=request.user, prefix="lead")
+    if not request.user.is_admin_role and lead.destination_lat is not None:
+        lead_form.fields["scheduled_for"].disabled = True
     if request.method == "POST" and lead_form.is_valid():
-        prev_assignee_id = lead.assigned_to_id
-        prev_status = lead.status
+        if {"destination_lat", "destination_lng", "assigned_to", "scheduled_for"} & set(lead_form.changed_data):
+            lead.arrived_at = None
         with transaction.atomic():
             lead = lead_form.save(commit=False)
             if lead.status == Lead.Status.WON and lead.won_at is None:
@@ -158,17 +163,17 @@ def lead_edit_view(request, pk: int):
                 request=request,
                 target_type="Lead",
                 target_id=lead.pk,
-                description=f"Updated assignment {lead.lead_code} ({prev_status} -> {lead.status}).",
+                description=f"Updated lead {lead.lead_code} ({prev_status} -> {lead.status}).",
             )
             if lead.assigned_to and lead.assigned_to_id != prev_assignee_id:
                 notify_user(
                     recipient=lead.assigned_to,
-                    title=f"Assignment Assigned: {lead.lead_code}",
+                    title=f"Lead Assigned: {lead.lead_code}",
                     message=lead.title,
                     notification_type=Notification.Type.LEAD_ASSIGNED,
                     link_url=f"/leads/{lead.pk}/",
                 )
-        messages.success(request, f"Assignment {lead.lead_code} updated.")
+        messages.success(request, f"Lead {lead.lead_code} updated.")
         return redirect("leads:detail", pk=lead.pk)
 
     return render(

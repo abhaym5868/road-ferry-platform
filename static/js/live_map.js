@@ -63,11 +63,82 @@
     }
     step(start);
   }
+  const flags = new Map();
+  let fleet = [], myFix = null, overview = false;
+  let points = [];
+  function drawZones() {
+    if (!map || !map.isStyleLoaded()) return;
+    const data = {type:"FeatureCollection", features:points.map(s=>{
+      const coords = [];
+      for(let i=0;i<64;i++){
+        const angle = i*Math.PI/32;
+        const delta = 100/111195;
+        coords.push([s.lng + delta*Math.cos(angle)/Math.max(.0001,Math.cos(s.lat*Math.PI/180)),
+          s.lat + delta*Math.sin(angle)]);
+      }
+      coords.push(coords[0]);
+      return {type:"Feature",geometry:{type:"Polygon",coordinates:[coords]},
+        properties:{color:s.reached?"#008462":"#1955aa"}};
+    })};
+    const source = map.getSource("arrival-zones");
+    if (source) { source.setData(data); return; }
+    map.addSource("arrival-zones",{type:"geojson",data});
+    map.addLayer({id:"zone-fill",type:"fill",source:"arrival-zones",
+      paint:{"fill-color":["get","color"],"fill-opacity":.12}});
+    map.addLayer({id:"zone-ring",type:"line",source:"arrival-zones", minzoom:12,
+      paint:{"line-color":["get","color"],"line-dasharray":[3,3],"line-width":1.6}});
+  }
+  map?.on("style.load",()=>map.once("idle",drawZones));
+  window.addEventListener("rf:stops", ({detail:stops}) => {
+    if (!map) return;
+    if (JSON.stringify(points) !== JSON.stringify(stops.map(({lat,lng,reached})=>({lat,lng,reached})))) {
+      points = stops.map(({lat,lng,reached})=>({lat,lng,reached}));
+      if (map.isStyleLoaded()) drawZones();
+      else map.once("idle",drawZones);
+    }
+    for (const [id, marker] of flags) {
+      if (!stops.some(s=>s.id===id)) {
+        marker.remove();
+        flags.delete(id);
+      }
+    }
+    for (const s of stops) {
+      let flag = flags.get(s.id);
+      if (!flag) {
+        const node = make("a","stop-flag");
+        node.append(make("i","bi bi-flag-fill"));
+        node.href = s.url;
+        flag = new maplibregl.Marker({element:node,anchor:"bottom"}).setLngLat([s.lng,s.lat]).addTo(map);
+        flags.set(s.id,flag);
+      }
+      flag.setLngLat([s.lng,s.lat]);
+      flag.getElement().title = s.title+" · "+s.employee+" · "+s.status;
+      flag.getElement().setAttribute("aria-label",flag.getElement().title);
+      flag.getElement().classList.toggle("reached",s.reached);
+    }
+    if (stops.length && !myFix && !fleet.length && !overview) {
+      const box = new maplibregl.LngLatBounds();
+      stops.forEach(s=>box.extend([s.lng,s.lat]));
+      map.fitBounds(box,{maxZoom:14,padding:48,duration:0});
+      overview = true;
+    }
+  });
+  window.addEventListener("rf:locate",({detail:s})=>{
+    if (!map) return unavailable();
+    const r = fleet.find(r=>r.rider_id===s.rider);
+    const fix = personal ? myFix : (r && hasFix(r) ? point(r) : null);
+    if (!personal) { selected=null; highlight(); }
+    const box = new maplibregl.LngLatBounds().extend([s.lng,s.lat]);
+    if (fix) box.extend(fix);
+    map.fitBounds(box,{padding:55,maxZoom:16,duration:duration()});
+    target.scrollIntoView({block:"center",behavior:reduce.matches?"instant":"smooth"});
+  });
   if(personal) {
     let marker;
     window.addEventListener("rf:accepted",({detail:p})=>{
       if(!map)return;
       const point=[p.longitude,p.latitude];
+      myFix=point;
       if(!marker){
         marker=new maplibregl.Marker({color:"#f25832"}).setLngLat(point).addTo(map);
         map.jumpTo({center:point,zoom:15});
@@ -84,9 +155,11 @@
   const point=r=>[r.longitude,r.latitude];
   function fit(){
     const located=shown.filter(hasFix);
-    if(!map||!located.length)return;
+    if(!map||(!located.length && !flags.size))return;
     const box=new maplibregl.LngLatBounds();
     located.forEach(r=>box.extend(point(r)));
+    if (!query.value && mode==="all") flags.forEach(m=>box.extend(m.getLngLat()));
+    if(box.isEmpty())return;
     map.fitBounds(box,{maxZoom:14,padding:66,duration:initial?0:duration()});
     initial=false;
   }
@@ -171,7 +244,7 @@
     }
     for(const row of [...list.children])if(!keys.has(row.dataset.session))row.remove();
     if(!shown.length)list.append(make("p","directory-empty",failed?"Refresh to reconnect.":riders.length?"No matching employees.":"No employees are live."));
-    el("fit-fleet").disabled=!visible.size||!map;
+    el("fit-fleet").disabled=(!visible.size&&!flags.size)||!map;
     hint(failed?"Employee location feed unavailable":!visible.size?(shown.length?"Waiting for GPS":"No locations to display"):"");
     if(initial||reframe)fit();
     highlight();
@@ -185,11 +258,11 @@
     try{
       const data=await window.RoadFerry.apiFetch("/api/v1/tracking/live/",{signal:controller.signal,cache:"no-store"});
       if(!Array.isArray(data?.riders))throw Error("No fleet");
-      riders=data.riders;
+      riders=fleet=data.riders;
       failed=false;
       el("map-time").textContent="Updated "+new Date().toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
     }catch{
-      failed=true;riders=[];initial=true;
+      failed=true;riders=fleet=[];initial=true;
       el("map-time").textContent="Retrying…";
     }finally{
       clearTimeout(timeout);busy=false;button.disabled=false;

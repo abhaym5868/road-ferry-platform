@@ -229,8 +229,8 @@ class AuthAndRBACTests(TestCase):
         change_response = self.client.post(
             reverse("accounts:change_temporary_password"),
             {
-                "new_password1": "DifferentEmployeePassword!2026",
-                "new_password2": "DifferentEmployeePassword!2026",
+                "new_password1": "Lighthouse!Violet92Cedar",
+                "new_password2": "Lighthouse!Violet92Cedar",
             },
             follow=True,
         )
@@ -241,4 +241,4 @@ class AuthAndRBACTests(TestCase):
         )
         employee.refresh_from_db()
         self.assertFalse(employee.must_change_password)
-        self.assertTrue(employee.check_password("DifferentEmployeePassword!2026"))
+        self.assertTrue(employee.check_password("Lighthouse!Violet92Cedar"))

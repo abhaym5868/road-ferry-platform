@@ -28,7 +28,7 @@
           <td class="small">{{ c.city|default:"—" }}</td>
           <td><span class="rf-badge {% if c.client_type == 'EXISTING' %}rf-badge-success{% else %}rf-badge-info{% endif %}">{{ c.get_client_type_display }}</span></td>
           <td class="small">{{ c.assigned_rider.full_name|default:"—" }}</td>
-          <td class="text-end"><a href="{% url 'clients:edit' c.pk %}" class="btn btn-sm btn-outline-secondary">Edit</a></td>
+          <td class="text-end">{% if is_admin_user %}<a href="{% url 'clients:edit' c.pk %}" class="btn btn-sm btn-outline-secondary">Edit</a>{% endif %}</td>
         </tr>
       {% empty %}
         <tr><td colspan="6"><div class="rf-empty"><i class="bi bi-buildings"></i>No organizations found.</div></td></tr>

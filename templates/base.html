@@ -20,6 +20,7 @@
   <link href="{% static 'css/roadferry.css' %}" rel="stylesheet">
   <link href="{% static 'css/brand.css' %}" rel="stylesheet">
   <link rel="stylesheet" href="{% static 'css/dispatch.css' %}">
+  <link rel="stylesheet" href="{% static 'css/field.css' %}">
 </head>
 <body>
 <div class="rf-shell">
@@ -34,7 +35,7 @@
         <i class="bi bi-grid-1x2"></i><span>Dashboard</span>
       </a>
       <a href="{% url 'leads:list' %}" class="rf-nav-link {% if request.resolver_match.app_name == 'leads' and 'job' not in request.resolver_match.url_name %}active{% endif %}">
-        <i class="bi bi-clipboard2-check"></i><span>Field Assignments</span>
+        <i class="bi bi-clipboard2-check"></i><span>Leads</span>
       </a>
       <a href="{% url 'clients:list' %}" class="rf-nav-link {% if request.resolver_match.app_name == 'clients' %}active{% endif %}">
         <i class="bi bi-buildings"></i><span>Organizations</span>
@@ -131,9 +132,7 @@
         {% block topbar_actions %}{% endblock %}
         <a href="{% url 'audit:notifications' %}" class="btn btn-sm btn-outline-secondary position-relative" aria-label="Notifications">
           <i class="bi bi-bell"></i>
-          {% if unread_notifications_count %}
-            <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" style="font-size:0.65rem;">{{ unread_notifications_count }}</span>
-          {% endif %}
+          <span id="rf-unread" data-owner="{{ user.pk }}" {% if not unread_notifications_count %}hidden{% endif %} class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" style="font-size:0.65rem;">{{ unread_notifications_count }}</span>
         </a>
       </div>
     </header>
@@ -164,7 +163,7 @@
     <i class="bi bi-geo-alt"></i><span>GPS</span>
   </a>
   <a href="{% url 'leads:create' %}" class="{% if request.resolver_match.app_name == 'leads' and request.resolver_match.url_name == 'create' %}active{% endif %}">
-    <i class="bi bi-plus-circle"></i><span>Assignment</span>
+    <i class="bi bi-plus-circle"></i><span>Lead</span>
   </a>
   <a href="{% url 'visits:create' %}" class="{% if request.resolver_match.app_name == 'visits' and request.resolver_match.url_name == 'create' %}active{% endif %}">
     <i class="bi bi-camera"></i><span>Visit</span>
@@ -177,6 +176,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="{% static 'js/app.js' %}"></script>
+<script src="{% static 'js/arrivals.js' %}" defer></script>
 {% block extra_js %}{% endblock %}
 </body>
 </html>

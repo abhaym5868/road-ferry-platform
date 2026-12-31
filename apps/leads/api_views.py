@@ -37,6 +37,10 @@ class LeadSerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "lead_code",
+            "scheduled_for",
+            "destination_lat",
+            "destination_lng",
+            "arrived_at",
             "title",
             "client",
             "contact_name",
@@ -52,6 +56,15 @@ class LeadSerializer(serializers.ModelSerializer):
             "created_at",
         ]
         read_only_fields = ["id", "lead_code", "created_at"]
+
+    def validate(self, attrs):
+        lat, lng = attrs.get("destination_lat"), attrs.get("destination_lng")
+        if lat is not None or lng is not None:
+            if not self.context["request"].user.is_admin_role:
+                raise serializers.ValidationError("Only admins can set the destination.")
+            if lat is None or lng is None or not (-90 <= lat <= 90 and -180 <= lng <= 180):
+                raise serializers.ValidationError("Enter a valid latitude and longitude.")
+        return attrs
 
     def create(self, validated_data):
         enquiry_data = validated_data.pop("enquiry", None)
@@ -72,7 +85,7 @@ class LeadListCreateAPIView(APIView):
         return Response({"results": LeadSerializer(qs[:100], many=True).data})
 
     def post(self, request):
-        serializer = LeadSerializer(data=request.data)
+        serializer = LeadSerializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
         assigned = serializer.validated_data.get("assigned_to")
         if not request.user.is_admin_role:

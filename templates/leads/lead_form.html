@@ -1,14 +1,25 @@
 {% extends "base.html" %}
-{% block title %}{% if is_edit %}Edit Assignment{% else %}New Assignment{% endif %}{% endblock %}
-{% block page_title %}{% if is_edit %}Edit Assignment {{ lead.lead_code }}{% else %}Create Field Assignment{% endif %}{% endblock %}
+{% block title %}{% if is_edit %}Edit Lead{% else %}New Lead{% endif %}{% endblock %}
+{% block page_title %}{% if is_edit %}Edit Lead {{ lead.lead_code }}{% else %}Create Lead{% endif %}{% endblock %}
+{% load static %}
+{% block extra_css %}{% if is_admin_user %}{% include "includes/map_css.html" %}{% endif %}{% endblock %}
 {% block content %}
 <form method="post" novalidate data-loading-submit style="max-width:920px;">
   {% csrf_token %}
   <div class="rf-card mb-3">
-    <div class="rf-card-header"><span class="fw-semibold">Assignment Details</span></div>
+    <div class="rf-card-header"><span class="fw-semibold">Lead Details</span></div>
     <div class="rf-card-body">
       <div class="row g-3">
         {% for field in lead_form %}
+        {% if field.name == 'destination_lat' %}
+          <div class="col-12">
+            <div class="stop-head"><strong><i class="bi bi-geo-alt-fill"></i> Destination</strong>
+              <button class="btn btn-sm btn-outline-secondary" type="button" id="clear-pin">Clear pin</button></div>
+            <p class="small text-muted">Tap the map or enter coordinates. The employee and admins get an alert within 100 m while GPS is live and accurate. Optional.</p>
+            <div id="pin-map" aria-label="Choose a destination"></div>
+            <small id="pin-tip" role="status">Zoom in to select a building or entrance.</small>
+          </div>
+        {% endif %}
         <div class="{% if field.name in 'notes lost_reason title' %}col-12{% else %}col-md-6{% endif %}">
           <label for="{{ field.id_for_label }}" class="form-label small fw-semibold">{{ field.label }}</label>
           {{ field }}
@@ -20,8 +31,12 @@
   </div>
 
   <div class="d-flex gap-2">
-    <button type="submit" class="btn btn-rf-primary">{% if is_edit %}Save Changes{% else %}Create Assignment{% endif %}</button>
+    <button type="submit" class="btn btn-rf-primary">{% if is_edit %}Save Changes{% else %}Create Lead{% endif %}</button>
     <a href="{% url 'leads:list' %}" class="btn btn-outline-secondary">Cancel</a>
   </div>
 </form>
 {% endblock %}
+{% block extra_js %}{% if is_admin_user %}
+<script src="https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.js" defer></script>
+<script src="{% static 'js/destination.js' %}" defer></script>
+{% endif %}{% endblock %}

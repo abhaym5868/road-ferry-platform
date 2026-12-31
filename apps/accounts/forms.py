@@ -25,6 +25,7 @@ class EmailLoginForm(StyledFormMixin, forms.Form):
         widget=forms.EmailInput(attrs={"placeholder": "you@roadferry.com", "autocomplete": "email"})
     )
     password = forms.CharField(
+        strip=False,
         widget=forms.PasswordInput(
             attrs={"placeholder": "Enter password", "autocomplete": "current-password"}
         )
@@ -129,6 +130,12 @@ class RiderEditForm(StyledFormMixin, forms.ModelForm):
             "notes",
         ]
 
+    def clean_phone(self):
+        phone = self.cleaned_data["phone"]
+        if User.objects.exclude(pk=self.instance.user_id).filter(phone=phone).exists():
+            raise forms.ValidationError("This phone number is already in use.")
+        return phone
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         if self.instance and self.instance.pk:
@@ -145,11 +152,11 @@ class RiderEditForm(StyledFormMixin, forms.ModelForm):
 
 class FirstLoginPasswordForm(StyledFormMixin, forms.Form):
     new_password1 = forms.CharField(
-        label="New password",
+        label="New password", strip=False,
         widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
     )
     new_password2 = forms.CharField(
-        label="Confirm new password",
+        label="Confirm new password", strip=False,
         widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
     )
 
@@ -189,6 +196,16 @@ class OrganizationSettingsForm(StyledFormMixin, forms.ModelForm):
             "selfie_max_size_mb",
             "require_gps_for_visit",
         ]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._apply_bootstrap()
+
+
+class ProfileForm(StyledFormMixin, forms.ModelForm):
+    class Meta:
+        model = User
+        fields = ["full_name", "phone"]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

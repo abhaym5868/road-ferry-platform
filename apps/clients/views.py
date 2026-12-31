@@ -86,7 +86,7 @@ def client_detail_view(request, pk: int):
 @login_required
 def client_edit_view(request, pk: int):
     client = get_object_or_404(Client, pk=pk)
-    if not request.user.is_admin_role and client.assigned_rider_id != request.user.pk and client.created_by_id != request.user.pk:
+    if not request.user.is_admin_role:
         raise PermissionDenied("You do not have permission to edit this client.")
     form = ClientForm(request.POST or None, instance=client, user=request.user)
     if request.method == "POST" and form.is_valid():

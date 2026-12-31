@@ -87,6 +87,9 @@ class Lead(TimeStampedModel):
         blank=True,
         related_name="assigned_leads",
     )
+    destination_lat = models.DecimalField("Destination latitude", max_digits=9, decimal_places=6, blank=True, null=True)
+    destination_lng = models.DecimalField("Destination longitude", max_digits=9, decimal_places=6, blank=True, null=True)
+    arrived_at = models.DateTimeField(null=True, editable=False)
     scheduled_for = models.DateField(null=True, blank=True, db_index=True)
     notes = models.TextField(blank=True)
     lost_reason = models.TextField(blank=True)

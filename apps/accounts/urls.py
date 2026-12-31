@@ -6,6 +6,7 @@ from . import views
 app_name = "accounts"
 
 urlpatterns = [
+    path("riders/<int:pk>/password/", views.employee_password, name="employee_password"),
     path("login/", views.login_view, name="login"),
     path("signup/", views.signup_view, name="signup"),
     path("change-temporary-password/", views.change_temporary_password_view, name="change_temporary_password"),

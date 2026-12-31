@@ -3,14 +3,22 @@
 {% block page_title %}{{ lead.title }}{% endblock %}
 {% block page_subtitle %}<div class="small text-muted tabular-nums">{{ lead.lead_code }} · Assigned field work · Created by {{ lead.created_by.full_name }}</div>{% endblock %}
 {% block topbar_actions %}
-<a href="{% url 'leads:edit' lead.pk %}" class="btn btn-sm btn-outline-secondary">Edit Assignment</a>
+<a href="{% url 'leads:edit' lead.pk %}" class="btn btn-sm btn-outline-secondary">Edit Lead</a>
 {% endblock %}
 {% block content %}
+{% if lead.destination_lat != None %}
+<section class="rf-card p-3 mb-3 stop-head">
+  <div><strong><i class="bi bi-geo-alt-fill"></i> {{ lead.destination_lat }}, {{ lead.destination_lng }}</strong>
+  <div class="small text-muted" data-arrival="{{ lead.pk }}">{% if lead.arrived_at %}Reached · {{ lead.arrived_at|date:"d M H:i" }}{% else %}No arrival recorded{% endif %}</div></div>
+  <div>{% if lead.assigned_to_id == user.pk %}<a href="{% url 'tracking:rider_console' %}" class="btn btn-outline-secondary">Live GPS</a>{% endif %}
+  <a class="btn btn-rf-primary" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/dir/?api=1&amp;destination={{ lead.destination_lat }}%2C{{ lead.destination_lng }}">Directions to pin ↗</a></div>
+</section>
+{% endif %}
 <div class="row g-3">
   <div class="col-lg-8">
     <div class="rf-card mb-3">
       <div class="rf-card-header">
-        <span class="fw-semibold">Assignment Overview</span>
+        <span class="fw-semibold">Lead Overview</span>
         <div class="d-flex gap-2">
           <span class="rf-badge {% if lead.status == 'WON' %}rf-badge-success{% elif lead.status == 'LOST' %}rf-badge-danger{% else %}rf-badge-info{% endif %}">{{ lead.get_status_display }}</span>
           <span class="rf-badge rf-badge-neutral">{{ lead.get_priority_display }}</span>
@@ -23,16 +31,16 @@
           <dd class="col-sm-9">
             {% if lead.client %}
               <a href="{% url 'clients:detail' lead.client.pk %}">{{ lead.client.company_name }}</a>
-              <a class="small ms-2" target="_blank" rel="noopener noreferrer"
+              {% if lead.destination_lat == None %}<a class="small ms-2" target="_blank" rel="noopener noreferrer"
                  href="https://www.google.com/maps/dir/?api=1&amp;destination={{ lead.client.address|default:lead.client.company_name|urlencode }}%2C%20{{ lead.client.city|urlencode }}%2C%20{{ lead.client.state|urlencode }}&amp;travelmode=driving">
                 Navigate with Google Maps <i class="bi bi-box-arrow-up-right"></i>
-              </a>
+              </a>{% endif %}
             {% else %}—{% endif %}
           </dd>
           <dt class="col-sm-3 text-muted">Assigned Employee</dt><dd class="col-sm-9">{{ lead.assigned_to.full_name|default:"Unassigned" }}</dd>
           <dt class="col-sm-3 text-muted">Scheduled Date</dt><dd class="col-sm-9">{{ lead.scheduled_for|date:"M d, Y"|default:"Not scheduled" }}</dd>
           <dt class="col-sm-3 text-muted">Source</dt><dd class="col-sm-9">{{ lead.get_source_display }}</dd>
-          {% if lead.notes %}<dt class="col-sm-3 text-muted">Assignment Notes</dt><dd class="col-sm-9">{{ lead.notes }}</dd>{% endif %}
+          {% if lead.notes %}<dt class="col-sm-3 text-muted">Lead Notes</dt><dd class="col-sm-9">{{ lead.notes }}</dd>{% endif %}
         </dl>
       </div>
     </div>
