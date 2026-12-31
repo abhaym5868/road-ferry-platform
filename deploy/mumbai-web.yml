@@ -1,0 +1,111 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Road Ferry Mumbai application host for existing private PostgreSQL and media
+Parameters:
+  Network:
+    Type: AWS::EC2::VPC::Id
+  Subnet:
+    Type: AWS::EC2::Subnet::Id
+  MediaBucket:
+    Type: String
+    AllowedPattern: '[a-z0-9][a-z0-9.-]{2,62}'
+  Image:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64
+Resources:
+  WebGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Road Ferry public web only
+      VpcId: !Ref Network
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 0.0.0.0/0}
+        - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0}
+  DatabaseGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Road Ferry private RDS from application
+      VpcId: !Ref Network
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 5432
+          ToPort: 5432
+          SourceSecurityGroupId: !Ref WebGroup
+      Tags:
+        - {Key: Name, Value: road-ferry-db-from-web}
+  HostRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: ec2.amazonaws.com}
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
+      Policies:
+        - PolicyName: VisitPhotos
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: ['s3:GetObject', 's3:PutObject', 's3:DeleteObject']
+                Resource: !Sub 'arn:aws:s3:::${MediaBucket}/private/selfies/*'
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !Sub 'arn:aws:s3:::${MediaBucket}'
+                Condition:
+                  StringLike:
+                    s3:prefix: 'private/selfies/*'
+  Profile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles: [!Ref HostRole]
+  Host:
+    Type: AWS::EC2::Instance
+    Properties:
+      InstanceType: t4g.micro
+      ImageId: !Ref Image
+      IamInstanceProfile: !Ref Profile
+      CreditSpecification: {CPUCredits: standard}
+      MetadataOptions: {HttpTokens: required, HttpPutResponseHopLimit: 2}
+      NetworkInterfaces:
+        - DeviceIndex: '0'
+          AssociatePublicIpAddress: false
+          GroupSet: [!Ref WebGroup]
+          SubnetId: !Ref Subnet
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs: {VolumeType: gp3, VolumeSize: 12, Encrypted: true, DeleteOnTermination: true}
+      Tags:
+        - {Key: Name, Value: road-ferry-web}
+      UserData:
+        Fn::Base64: |
+          #!/bin/bash
+          set -euo pipefail
+          systemctl enable --now amazon-ssm-agent
+          for attempt in {1..12}; do
+            if dnf install -y docker git nginx; then break; fi
+            sleep 10
+          done
+          systemctl enable --now docker
+          install -d -m 0700 /etc/road-ferry
+          release=d15acd6df018463f92bbe4948396ab825d228c16
+          git init -q /opt/road-ferry
+          cd /opt/road-ferry
+          git fetch --depth=1 https://github.com/abhaym5868/road-ferry-platform.git "$release"
+          git checkout --detach "$release"
+          docker build -t "road-ferry:$release" .
+          docker run --rm "road-ferry:$release" python -c 'import psycopg, boto3, django'
+  Address:
+    Type: AWS::EC2::EIP
+    Properties:
+      Domain: vpc
+      InstanceId: !Ref Host
+Outputs:
+  WebAddress:
+    Value: !Ref Address
+  HostId:
+    Value: !Ref Host
+  AttachToExistingRds:
+    Value: !Ref DatabaseGroup
