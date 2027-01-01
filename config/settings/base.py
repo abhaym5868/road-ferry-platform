@@ -298,6 +298,7 @@ REST_FRAMEWORK = {
         "rest_framework.throttling.AnonRateThrottle",
     ],
     "DEFAULT_THROTTLE_RATES": {
+        "planner": "40/minute",
         "user": "240/minute",
         "anon": "30/minute",
         "auth": "10/minute",
@@ -347,3 +348,9 @@ LOGGING = {
         },
     },
 }
+
+OSRM_URL = os.environ.get("OSRM_URL", "").rstrip("/")
+PHOTON_URL = os.environ.get("PHOTON_URL", "").rstrip("/")
+PMTILES_URL = os.environ.get("PMTILES_URL", "").strip()
+MAP_STYLE_URL = os.environ.get("MAP_STYLE_URL", "https://tiles.openfreemap.org/styles/positron")
+MAP_SERVICE_TIMEOUT = env_int("MAP_SERVICE_TIMEOUT", 4)

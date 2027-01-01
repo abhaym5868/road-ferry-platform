@@ -56,6 +56,7 @@ REST_FRAMEWORK = {
         "auth": "10/minute",
         "otp": "5/hour",
         "gps_ping": "120/minute",
+        "planner": "40/minute",
     },
 }
 

@@ -100,3 +100,18 @@ def destinations(request):
     return JsonResponse(
         {"stops": destination_feed(request.user)}, headers={"Cache-Control": "private, no-store"}
     )
+
+
+@login_required
+def planner_view(request):
+    from django.conf import settings
+
+    if not (request.user.is_admin_role or request.user.is_rider_role):
+        raise PermissionDenied
+    config = {
+        "archive": settings.PMTILES_URL,
+        "style": settings.MAP_STYLE_URL,
+        "search": bool(settings.PHOTON_URL),
+        "route": bool(settings.OSRM_URL),
+    }
+    return render(request, "tracking/plan.html", {"map_config": config})

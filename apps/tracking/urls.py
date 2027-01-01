@@ -5,6 +5,7 @@ from . import views
 app_name = "tracking"
 
 urlpatterns = [
+    path("plan/", views.planner_view, name="planner"),
     path("destinations/", views.destinations, name="destinations"),
     path("console/", views.rider_tracking_view, name="rider_console"),
     path("live-map/", views.live_map_view, name="live_map"),
