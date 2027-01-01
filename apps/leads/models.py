@@ -49,7 +49,9 @@ class Lead(TimeStampedModel):
         EMAIL = "EMAIL", "Email"
         OTHER = "OTHER", "Other"
 
-    lead_code = models.CharField(max_length=32, unique=True, default=generate_lead_code, editable=False)
+    lead_code = models.CharField(
+        max_length=32, unique=True, default=generate_lead_code, editable=False
+    )
     title = models.CharField(max_length=180)
     client = models.ForeignKey(
         Client,
@@ -87,8 +89,12 @@ class Lead(TimeStampedModel):
         blank=True,
         related_name="assigned_leads",
     )
-    destination_lat = models.DecimalField("Destination latitude", max_digits=9, decimal_places=6, blank=True, null=True)
-    destination_lng = models.DecimalField("Destination longitude", max_digits=9, decimal_places=6, blank=True, null=True)
+    destination_lat = models.DecimalField(
+        "Destination latitude", max_digits=9, decimal_places=6, blank=True, null=True
+    )
+    destination_lng = models.DecimalField(
+        "Destination longitude", max_digits=9, decimal_places=6, blank=True, null=True
+    )
     arrived_at = models.DateTimeField(null=True, editable=False)
     scheduled_for = models.DateField(null=True, blank=True, db_index=True)
     notes = models.TextField(blank=True)
@@ -206,7 +212,9 @@ class TransportJob(TimeStampedModel):
         DELIVERED = "DELIVERED", "Delivered"
         CANCELLED = "CANCELLED", "Cancelled"
 
-    job_code = models.CharField(max_length=32, unique=True, default=generate_job_code, editable=False)
+    job_code = models.CharField(
+        max_length=32, unique=True, default=generate_job_code, editable=False
+    )
     lead = models.OneToOneField(
         Lead,
         on_delete=models.PROTECT,
@@ -242,7 +250,9 @@ class TransportJob(TimeStampedModel):
     load_unit = models.CharField(max_length=16, default=TransportEnquiry.LoadUnit.TON)
     scheduled_date = models.DateField(db_index=True)
     is_recurring = models.BooleanField(default=False)
-    recurring_frequency = models.CharField(max_length=16, default=TransportEnquiry.RecurringFrequency.NONE)
+    recurring_frequency = models.CharField(
+        max_length=16, default=TransportEnquiry.RecurringFrequency.NONE
+    )
     special_instructions = models.TextField(blank=True)
     agreed_amount = models.DecimalField(
         max_digits=12,

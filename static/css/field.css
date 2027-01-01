@@ -88,7 +88,7 @@
 .fleet-pin:not(.delayed) i {background:#0a7265;box-shadow:0 2px 9px #102c445e,0 0 0 8px #00ab902b}
 .fleet-pin.chosen i {background:#1359bf;box-shadow:0 3px 10px #102c445e,0 0 0 9px #1465ef35}
 .legend-strip .trail-key:before,.legend-strip .guide-key:before {content:"";display:inline-block;vertical-align:middle;width:19px;margin-right:6px;border-top:3px solid #1465ef;border-radius:2px}
-.legend-strip .guide-key:before {border-top:2px dashed #cc471d}
+.legend-strip .guide-key:before {border-top:3px solid #eb531f}
 .fleet-directory .fleet-tabs button[aria-pressed=true] {background:#142e49;color:#fff;box-shadow:0 3px 8px #0c21332a}
 .fleet-row.chosen {background:#eef5ff;box-shadow:inset 3px 0 #1465ef}
 .fleet-row.chosen .vehicle-icon {background:#1465ef;color:white}
@@ -112,4 +112,33 @@
   .geo-tools #fit-fleet i {font-size:16px}
   .geo-card {left:6px;max-width:calc(100% - 12px);gap:4px;padding:6px 5px 6px 10px}
   .geo-copy small {font-size:11px}
+}
+
+/* Keep the map tools clear of the navigation rail on narrow handsets. */
+@container (max-width:310px) {
+  .geo-tools {flex-wrap:wrap;max-width:calc(100% - 60px)}
+  .geo-card {flex-wrap:wrap}
+  .geo-copy {flex:1 1 115px}
+}
+
+.offline-list {border-top:1px solid #e6edf4;background:#f7f9fc}
+.offline-list ul {max-height:160px;overflow:auto}
+.fleet-directory:has(.offline-list[open]) #fleet-list {min-height:100px}
+.fleet-row .fix-details {white-space:normal;line-height:1.45}
+
+.employee-pin-id {
+  position:absolute;top:calc(100% + 3px);left:50%;transform:translateX(-50%);
+  background:#102c46;color:white;border:1.5px solid white;border-radius:8px;
+  padding:3px 7px;font:700 12px/1.25 system-ui;white-space:nowrap;
+  box-shadow:0 2px 8px #0e2d4d42;letter-spacing:.02em
+}
+.fleet-pin.chosen .employee-pin-id {background:#1055bf}
+.fleet-pin.delayed .employee-pin-id {background:#526477}
+.geo-tools .flag-switch {display:flex;align-items:center;gap:5px;padding-inline:9px;font-size:13px;font-weight:650}
+.flag-switch[aria-pressed=false] i {opacity:.55;text-decoration:line-through}
+.geo-copy .road-estimate {color:#ffb48d;font-weight:700;white-space:normal}
+.geo-copy .road-estimate[hidden] {display:none}
+@container (max-width:500px) {
+  .geo-tools .flag-switch span {display:none}
+  .geo-tools .flag-switch {padding-inline:6px}
 }

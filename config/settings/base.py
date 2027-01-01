@@ -130,7 +130,9 @@ DB_NAME = os.environ.get("DB_NAME", "road_ferry")
 DB_USER = os.environ.get("DB_USER", "road_ferry_app")
 DB_PASSWORD = os.environ.get("DB_PASSWORD", "")
 DB_HOST = os.environ.get("DB_HOST", "db")
-DB_PORT = os.environ.get("DB_PORT", "5432" if DB_ENGINE == "django.db.backends.postgresql" else "3306")
+DB_PORT = os.environ.get(
+    "DB_PORT", "5432" if DB_ENGINE == "django.db.backends.postgresql" else "3306"
+)
 DB_CONN_MAX_AGE = env_int("DB_CONN_MAX_AGE", 60)
 
 _mysql_options: dict = {
@@ -154,6 +156,7 @@ DATABASES = {
         "OPTIONS": _mysql_options if DB_ENGINE == "django.db.backends.mysql" else {},
     }
 }
+
 
 def configure_postgres(database):
     """Require an explicit endpoint and verify its certificate in deployed environments."""
