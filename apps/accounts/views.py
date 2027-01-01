@@ -10,8 +10,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
 
-from apps.audit.models import Notification
-from apps.audit.services import log_audit_event, notify_user
+from apps.audit.services import log_audit_event
 from apps.core.permissions import admin_required
 from apps.core.rate_limit import get_client_ip, is_rate_limited
 from apps.tracking.models import RiderSession

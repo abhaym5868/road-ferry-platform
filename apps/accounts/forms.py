@@ -7,7 +7,7 @@ from .models import OrganizationSettings, RiderProfile, User, phone_validator
 
 class StyledFormMixin:
     def _apply_bootstrap(self):
-        for name, field in self.fields.items():
+        for field in self.fields.values():
             widget = field.widget
             if isinstance(widget, forms.CheckboxInput):
                 widget.attrs.setdefault("class", "form-check-input")
