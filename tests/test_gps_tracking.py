@@ -198,12 +198,15 @@ class GPSTrackingTests(TestCase):
 
         def ping(second, north, east):
             return ingest_location_ping(
-                rider=self.rider_a, session_id=session.pk,
+                rider=self.rider_a,
+                session_id=session.pk,
                 recorded_at=start + timedelta(seconds=second),
                 latitude=19.076 + north * 0.0001,
                 longitude=72.877 + east * 0.0001,
-                accuracy_m=5, speed_mps=0 if second == 21 else 4,
-                heading_deg=90, client_ping_id=f"fix-{second}",
+                accuracy_m=5,
+                speed_mps=0 if second == 21 else 4,
+                heading_deg=90,
+                client_ping_id=f"fix-{second}",
             )
 
         self.assertFalse(ping(-1, 0, 0).accepted)
@@ -229,7 +232,10 @@ class GPSTrackingTests(TestCase):
         self.assertEqual(len(samples), 7)
         self.assertFalse(samples[3]["is_accepted"])
         self.assertEqual(samples[3]["recorded_at"], (start + timedelta(seconds=21)).isoformat())
-        self.assertEqual(self.client.get(url + "&after_id=" + str(samples[-2]["id"])).json()["points"], samples[-1:])
+        self.assertEqual(
+            self.client.get(url + "&after_id=" + str(samples[-2]["id"])).json()["points"],
+            samples[-1:],
+        )
         self.assertEqual(self.client.get(url + "&after_id=bad").status_code, 400)
         self.assertEqual(self.client.get("/api/v1/tracking/live/").status_code, 403)
         self.client.force_login(self.admin)

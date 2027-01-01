@@ -31,10 +31,7 @@ def haversine_meters(lat1: float, lon1: float, lat2: float, lon2: float) -> floa
     phi2 = math.radians(lat2)
     d_phi = math.radians(lat2 - lat1)
     d_lambda = math.radians(lon2 - lon1)
-    a = (
-        math.sin(d_phi / 2.0) ** 2
-        + math.cos(phi1) * math.cos(phi2) * math.sin(d_lambda / 2.0) ** 2
-    )
+    a = math.sin(d_phi / 2.0) ** 2 + math.cos(phi1) * math.cos(phi2) * math.sin(d_lambda / 2.0) ** 2
     c = 2.0 * math.atan2(math.sqrt(a), math.sqrt(max(0.0, 1.0 - a)))
     return EARTH_RADIUS_METERS * c
 
@@ -230,10 +227,14 @@ def ingest_location_ping(
                 float(prev.latitude), float(prev.longitude), latitude, longitude
             )
             # A stationary observation confirms continuity without adding mileage.
-            heartbeat = session.locations.filter(
-                filter_reason=RiderLocation.FilterReason.TINY_MOVE,
-                recorded_at__gt=prev.recorded_at,
-            ).order_by("-recorded_at").first()
+            heartbeat = (
+                session.locations.filter(
+                    filter_reason=RiderLocation.FilterReason.TINY_MOVE,
+                    recorded_at__gt=prev.recorded_at,
+                )
+                .order_by("-recorded_at")
+                .first()
+            )
             if heartbeat:
                 dt = (recorded_at - heartbeat.recorded_at).total_seconds()
             if dt <= 0:

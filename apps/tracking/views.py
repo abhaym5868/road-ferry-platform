@@ -23,9 +23,9 @@ def rider_tracking_view(request):
 
 @admin_required
 def live_map_view(request):
-    active_sessions = RiderSession.objects.select_related(
-        "rider", "rider__rider_profile"
-    ).filter(status=RiderSession.Status.ACTIVE)
+    active_sessions = RiderSession.objects.select_related("rider", "rider__rider_profile").filter(
+        status=RiderSession.Status.ACTIVE
+    )
     return render(
         request,
         "tracking/live_map.html",
@@ -57,7 +57,8 @@ def session_list_view(request):
         request,
         "tracking/session_list.html",
         {
-            "day": day, "employee": employee,
+            "day": day,
+            "employee": employee,
             "page_obj": page_obj,
             "status_filter": status_filter,
             "status_choices": RiderSession.Status.choices,
@@ -96,5 +97,6 @@ def destinations(request):
 
     from .arrivals import destination_feed
 
-    return JsonResponse({"stops": destination_feed(request.user)},
-                        headers={"Cache-Control": "private, no-store"})
+    return JsonResponse(
+        {"stops": destination_feed(request.user)}, headers={"Cache-Control": "private, no-store"}
+    )
