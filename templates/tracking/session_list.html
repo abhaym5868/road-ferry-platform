@@ -4,7 +4,9 @@
 {% block content %}
 <div class="rf-card">
   <div class="rf-card-header">
-    <form method="get" class="d-flex gap-2">
+    <form method="get" class="d-flex gap-2 flex-wrap" style="min-width:0;max-width:100%">
+      <input type="date" name="day" aria-label="Session date" value="{{ day }}" class="form-control form-control-sm w-auto">
+      {% if is_admin_user %}<input name="employee" maxlength="150" placeholder="Employee name" aria-label="Employee" value="{{ employee }}" class="form-control form-control-sm w-auto">{% endif %}
       <select name="status" class="form-select form-select-sm" style="width:180px;">
         <option value="">All statuses</option>
         {% for val, label in status_choices %}<option value="{{ val }}" {% if status_filter == val %}selected{% endif %}>{{ label }}</option>{% endfor %}
@@ -35,4 +37,11 @@
   </div>
 </div>
 {% include "includes/pagination.html" %}
+{% if page_obj.has_other_pages %}
+<nav class="d-flex align-items-center gap-3 my-3" aria-label="Route pages">
+  {% if page_obj.has_previous %}<a href="?day={{ day }}&amp;employee={{ employee|urlencode }}&amp;status={{ status_filter|urlencode }}&amp;page={{ page_obj.previous_page_number }}">Previous</a>{% endif %}
+  {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}
+  {% if page_obj.has_next %}<a href="?day={{ day }}&amp;employee={{ employee|urlencode }}&amp;status={{ status_filter|urlencode }}&amp;page={{ page_obj.next_page_number }}">Next</a>{% endif %}
+</nav>
+{% endif %}
 {% endblock %}

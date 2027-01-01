@@ -38,6 +38,17 @@ def session_list_view(request):
     qs = RiderSession.objects.select_related("rider", "rider__rider_profile")
     if not request.user.is_admin_role:
         qs = qs.filter(rider=request.user)
+    from datetime import date
+
+    day = request.GET.get("day", "")
+    employee = request.GET.get("employee", "").strip()
+    if employee:
+        qs = qs.filter(rider__full_name__icontains=employee)
+    if day:
+        try:
+            qs = qs.filter(started_at__date=date.fromisoformat(day))
+        except ValueError:
+            day = ""
     status_filter = request.GET.get("status", "")
     if status_filter in RiderSession.Status.values:
         qs = qs.filter(status=status_filter)
@@ -46,6 +57,7 @@ def session_list_view(request):
         request,
         "tracking/session_list.html",
         {
+            "day": day, "employee": employee,
             "page_obj": page_obj,
             "status_filter": status_filter,
             "status_choices": RiderSession.Status.choices,

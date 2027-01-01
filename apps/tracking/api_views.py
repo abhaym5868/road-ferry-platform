@@ -6,11 +6,13 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.utils import timezone
+from django.db.models import OuterRef, Q, Subquery
 from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from apps.accounts.models import User
 from apps.core.permissions import IsAdminOrRider, IsAdminRole, IsRiderRole
 
 from .models import RiderLocation, RiderSession
@@ -158,11 +160,22 @@ class LiveRidersAPIView(APIView):
         sessions = RiderSession.objects.select_related("rider", "rider__rider_profile").filter(
             status=RiderSession.Status.ACTIVE, rider__is_active=True
         )
+        latest = RiderLocation.objects.filter(
+            Q(is_accepted=True) | Q(filter_reason=RiderLocation.FilterReason.TINY_MOVE),
+            session_id=OuterRef("pk"),
+        ).order_by("-recorded_at", "-id")
+        sessions = sessions.annotate(
+            observation_reason=Subquery(latest.values("filter_reason")[:1]),
+            observed=Subquery(latest.values("recorded_at")[:1]),
+            speed=Subquery(latest.values("speed_mps")[:1]),
+            heading=Subquery(latest.values("heading_deg")[:1]),
+        )
         riders = []
         for s in sessions:
             profile = getattr(s.rider, "rider_profile", None)
+            stationary = s.observation_reason == RiderLocation.FilterReason.TINY_MOVE
             has_coords = s.last_latitude is not None and s.last_longitude is not None
-            is_stale = s.last_recorded_at is None or s.last_recorded_at < stale_cutoff
+            is_stale = s.observed is None or s.observed < stale_cutoff
             riders.append(
                 {
                     "session_id": s.pk,
@@ -173,20 +186,24 @@ class LiveRidersAPIView(APIView):
                     "vehicle_number": profile.vehicle_number if profile else "",
                     "vehicle_type": profile.vehicle_type if profile else "",
                     "started_at": s.started_at.isoformat(),
-                    "last_recorded_at": s.last_recorded_at.isoformat()
-                    if s.last_recorded_at
-                    else None,
+                    "last_recorded_at": s.observed.isoformat() if s.observed else None,
                     "latitude": float(s.last_latitude) if has_coords else None,
                     "longitude": float(s.last_longitude) if has_coords else None,
                     "accuracy_m": s.last_accuracy_m,
+                    "speed_mps": 0 if stationary and s.speed is None else s.speed,
+                    "heading_deg": s.heading,
                     "is_stale": is_stale,
                     "total_distance_km": str(s.total_distance_km),
                     "accepted_points_count": s.accepted_points_count,
                 }
             )
-        return Response(
-            {"count": len(riders), "riders": riders}, headers={"Cache-Control": "private, no-store"}
-        )
+        payload = {"count": len(riders), "riders": riders}
+        if request.query_params.get("directory") == "true":
+            offline = User.objects.filter(is_active=True, role=User.Role.RIDER).exclude(
+                pk__in=[row["rider_id"] for row in riders]
+            )
+            payload["offline"] = list(offline.values_list("full_name", flat=True))
+        return Response(payload, headers={"Cache-Control": "private, no-store"})
 
 
 class SessionRouteAPIView(APIView):
@@ -208,7 +225,17 @@ class SessionRouteAPIView(APIView):
         )
         qs = RiderLocation.objects.filter(session=session)
         if not include_rejected:
-            qs = qs.filter(is_accepted=True)
+            if request.query_params.get("samples") == "true":
+                qs = qs.filter(
+                    Q(is_accepted=True) | Q(filter_reason=RiderLocation.FilterReason.TINY_MOVE)
+                )
+            else:
+                qs = qs.filter(is_accepted=True)
+        cursor = request.query_params.get("after_id")
+        if cursor:
+            if not cursor.isascii() or not cursor.isdigit() or len(cursor) > 18:
+                return Response({"detail": "Invalid GPS cursor."}, status=400)
+            qs = qs.filter(pk__gt=int(cursor))
         points = [
             {
                 "id": p.pk,
@@ -238,5 +265,6 @@ class SessionRouteAPIView(APIView):
                     "rejected_points_count": session.rejected_points_count,
                 },
                 "points": points,
-            }
+            },
+            headers={"Cache-Control": "private, no-store"},
         )

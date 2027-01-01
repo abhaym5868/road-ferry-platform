@@ -11,8 +11,8 @@
     <span><i class="bi bi-flag-fill"></i> Destination</span>
     <span><i class="bi bi-check-circle-fill"></i> Reached</span>
     <span>100 m arrival zone</span>
-    <span class="trail-key">Recent GPS</span>
-    <span class="guide-key">Direct line</span>
+    <span class="trail-key">Session GPS</span>
+    <span class="guide-key">Road preview</span>
   </div>
   <div class="fleet-layout">
     <div class="map-stage">
@@ -30,6 +30,10 @@
         </div>
       </div>
       <div id="fleet-list" data-route="{% url 'tracking:route_playback' 12345 %}"></div>
+      <details class="offline-list px-3 py-2 small" hidden>
+        <summary class="text-muted fw-semibold">Offline employees <span></span></summary>
+        <ul class="list-unstyled mb-0 mt-2"></ul>
+      </details>
     </aside>
   </div>
   {% include "includes/stops.html" %}

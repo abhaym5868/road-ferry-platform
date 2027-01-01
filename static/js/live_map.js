@@ -58,8 +58,8 @@
     step(start);
   }
   const flags = new Map();
-  let fleet = [], myFix = null, overview = false;
   let points = [];
+  let fleet = [], myFix = null, overview = false;
   const stage = target.parentElement;
   const tools = make("div","geo-tools");
   const card = make("div","geo-card");
@@ -68,10 +68,14 @@
   const navigate = make("a","geo-nav","Navigate ↗");
   navigate.target="_blank";
   navigate.rel="noopener noreferrer";
-  copy.append(title,info);
+  const estimate = make("small","road-estimate");
+  copy.append(title,info,estimate);
   card.hidden=true;
   card.append(copy,navigate);
   let stopsNow=[], destination=null, selected=null, following=true, night=false;
+  let showFlags = true;
+  let flagControl;
+  let routeKey = "", route = null;
   const trails=new Map();
   const hasFix=r=>Number.isFinite(r.latitude)&&Number.isFinite(r.longitude);
   const live=r=>hasFix(r)&&!r.is_stale;
@@ -98,7 +102,13 @@
   if(map){
     stage.append(tools,card);
     if(personal)control(tools,"Follow my location","crosshair",reset);
-    else tools.append(el("fit-fleet"));
+    else {
+      tools.append(el("fit-fleet"));
+      flagControl=control(tools,"Hide assigned flags","flag-fill",()=>setFlags(!showFlags));
+      flagControl.append(make("span","","Hide flags"));
+      flagControl.setAttribute("aria-pressed","true");
+      flagControl.classList.add("flag-switch");
+    }
     const dark=control(tools,"Night map","moon-stars-fill",()=>{
       night=!night;
       dark.setAttribute("aria-pressed",String(night));
@@ -119,31 +129,120 @@
     }
     map.on("style.load",()=>map.once("idle",drawTrack));
   }
-  function record(id,p){
-    const path=trails.get(id)||[], last=path.at(-1);
-    if(!last||last[0]!==p[0]||last[1]!==p[1])path.push(p);
-    if(path.length>60)path.shift();
-    trails.set(id,path);
+  const session = Number(el("rf-tracker-root")?.dataset.sessionId);
+  let sharingEnded = false;
+  let loadingTrail = null;
+  async function refreshTrail(id) {
+    if (!id || !map || loadingTrail===id || sharingEnded) return;
+    loadingTrail = id;
+    try {
+      const samples = trails.get(personal ? "me" : id) || [];
+      const cursor = samples.at(-1)?.id || 0;
+      const data = await RoadFerry.apiFetch(
+        "/api/v1/tracking/sessions/"+id+"/route/?samples=true&after_id="+cursor,
+        {cache:"no-store"}
+      );
+      if (sharingEnded || id !== (personal ? session : selected)) return;
+      if (!data.points.length && samples.length) return;
+      gpsSamples(data.points, samples);
+      trails.set(personal ? "me" : id,samples);
+      if (personal && samples.length) {
+        myFix = samples.at(-1).xy;
+        if (marker) marker.setLngLat(myFix);
+        if (!marker) {
+          marker = new maplibregl.Marker({color:"#f25832"}).setLngLat(myFix).addTo(map);
+          if (following) map.jumpTo({center:myFix,zoom:15});
+        }
+      }
+      drawTrack();
+    } catch {
+      hint("Route unavailable · retrying");
+    } finally {
+      if (loadingTrail===id) loadingTrail = null;
+    }
   }
+  let marker;
+
+  // Compute only the selected assignment. Map refreshes never upload a position
+  // or history to a directions provider.
+  function assignmentFix(stop) {
+    if (!stop || stop.reached || !showFlags || stop.distance==null) return null;
+    if (personal) return !sharingEnded ? myFix : null;
+    const assigned = fleet.find(r=>r.rider_id===stop.rider);
+    return assigned && live(assigned) ? point(assigned) : null;
+  }
+  function previewFor(stop) {
+    estimate.hidden = !stop || stop.reached;
+    const start = assignmentFix(stop);
+    if (!start) {
+      routeKey="";
+      route=null;
+      estimate.textContent="Waiting for the assigned employee’s live GPS";
+      return null;
+    }
+    if (fallback) {
+      estimate.textContent="Road preview needs vector tiles";
+      return null;
+    }
+    if (map.isMoving() || !map.getSource("openmaptiles") || !map.isSourceLoaded("openmaptiles")) {
+      estimate.textContent="Checking nearby roads…";
+      map.off("idle",drawTrack);
+      map.once("idle",drawTrack);
+      return null;
+    }
+    const end = [stop.lng,stop.lat];
+    const key = [stop.id,stop.rider,...start,...end,night].join("/");
+    if (key!==routeKey) {
+      const roads = map.querySourceFeatures("openmaptiles",{sourceLayer:"transportation"});
+      route = roadPreview(roads,start,end);
+      routeKey=key;
+    }
+    estimate.textContent = route
+      ? "Road preview · "+(route.meters<1000 ? route.meters+" m" : (route.meters/1000).toFixed(2)+" km")
+      : "No connected roads found in this view";
+    estimate.title = "Shortest connected road path on the loaded map. Turn restrictions and closures may be incomplete.";
+    return route;
+  }
+  function resolveRoads() {
+    if (destination==null || !map) return;
+    routeKey="";
+    map.off("idle",drawTrack);
+    if (map.isStyleLoaded() && !map.isMoving()) drawTrack();
+    else map.once("idle",drawTrack);
+  }
+  map?.on("moveend",resolveRoads);
+  map?.on("sourcedata",event=>{
+    if (event.sourceId==="openmaptiles" && event.isSourceLoaded && !map.isMoving()) {
+      resolveRoads();
+    }
+  });
   function drawTrack(){
     if(!map)return;
     const s=stopsNow.find(s=>s.id===destination);
     const r=fleet.find(r=>s?r.rider_id===s.rider:r.session_id===selected);
-    const fix=personal?myFix:r&&hasFix(r)?point(r):null;
+
     const path=trails.get(personal?"me":r?.session_id);
     const data={type:"FeatureCollection",features:[]};
     function line(kind,coordinates){
       data.features.push({type:"Feature",properties:{kind},geometry:{type:"LineString",coordinates}});
     }
-    if(path?.length>1)line("trail",path);
-    if(s&&fix&&!s.reached&&s.distance!=null)line("direct",[fix,[s.lng,s.lat]]);
+    let segment = [];
+    for (const sample of path || []) {
+      if (sample.gap) {
+        if (segment.length>1) line("trail",segment);
+        segment = [];
+      }
+      if (!sample.still) segment.push(sample.xy);
+    }
+    if (segment.length>1) line("trail",segment);
+    const preview=previewFor(s);
+    if (preview) line("road",preview.path);
     const src=map.getSource("movement");
     if(src){src.setData(data);return;}
     if(!map.isStyleLoaded()){map.once("idle",drawTrack);return;}
     map.addSource("movement",{type:"geojson",data});
-    for(const [id,kind,color,width] of [["edge","trail","#fff",8],["track","trail","#1465ef",5],["guide","direct","#cc471d",3]]){
+    for(const [id,kind,color,width] of [["edge","trail","#fff",8],["track","trail","#1465ef",5],["road-edge","road","#fff",8],["guide","road","#eb531f",5]]){
       const paint={"line-color":color,"line-width":width};
-      if(kind==="direct")paint["line-dasharray"]=[2,2];
       map.addLayer({id:"rf-"+id,type:"line",source:"movement",filter:["==",["get","kind"],kind],
         layout:{"line-cap":"round","line-join":"round"},paint});
     }
@@ -155,20 +254,20 @@
     navigate.hidden=!s;
     if(map&&!personal)el("resume-follow").hidden=!r||following||!live(r);
     if(s){
-      title.textContent=s.title;
-      info.textContent=(personal?"":s.employee+" · ")+s.status+
-        (s.reached||s.distance==null?"":" · "+(s.distance<1000?s.distance+" m":(s.distance/1000).toFixed(1)+" km")+" direct");
+      const employee=fleet.find(r=>r.rider_id===s.rider);
+      title.textContent=(employee?.employee_code ? employee.employee_code+" · " : "")+s.title;
+      info.textContent=(personal?"":s.employee+" · ")+s.status;
       navigate.href="https://www.google.com/maps/dir/?api=1&destination="+s.lat+","+s.lng+"&travelmode=driving&dir_action=navigate";
     }else if(r){
       title.textContent=r.rider_name;
-      info.textContent=(!live(r)?"Last known":following?"Following":"Follow paused")+" · "+r.total_distance_km+" km logged"+
+      info.textContent=(!live(r)?"Last known":following?"Following":"Follow paused")+" · "+r.total_distance_km+" km · "+(r.speed_mps==null?"—":(r.speed_mps*3.6).toFixed(1))+" km/h · "+(r.last_recorded_at ? new Date(r.last_recorded_at).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata"})+" IST" : "Waiting")+
         (r.accuracy_m==null?"":" · ±"+Math.round(r.accuracy_m)+" m");
     }
     drawTrack();
   }
   function drawZones() {
     if (!map) return;
-    if (!map.isStyleLoaded()) {map.once("idle",drawZones);return;}
+    if (!map.getSource("arrival-zones") && !map.isStyleLoaded()) {map.once("idle",drawZones);return;}
     const data = {type:"FeatureCollection", features:points.map(s=>{
       const coords = [];
       for(let i=0;i<64;i++){
@@ -190,15 +289,38 @@
       paint:{"line-color":["get","color"],"line-dasharray":[3,3],"line-width":1.6}});
   }
   map?.on("style.load",()=>map.once("idle",drawZones));
+  function setFlags(visible) {
+    showFlags=visible;
+    for (const layer of ["zone-fill","zone-ring"]) {
+      if (map.getLayer(layer)) map.setLayoutProperty(layer,"visibility",visible?"visible":"none");
+    }
+    flagControl.setAttribute("aria-pressed",String(visible));
+    flagControl.title=visible?"Hide assigned flags":"Show assigned flags";
+    flagControl.setAttribute("aria-label",flagControl.title);
+    flagControl.lastChild.textContent=visible?"Hide flags":"Show flags";
+    if (!visible && destination!=null) {
+      destination=selected=null;
+      following=true;
+      highlight();
+    }
+    renderFlags();
+    el("fit-fleet").disabled=!flags.size && !shown.some(hasFix);
+  }
   window.addEventListener("rf:stops", ({detail:stops}) => {
     if (!map) return;
     stopsNow=stops;
-    if(!stops.some(s=>s.id===destination))destination=null;
+    renderFlags();
+  });
+  function renderFlags(){
+    const stops=showFlags ? stopsNow : [];
+    if(destination!=null && !stops.some(s=>s.id===destination)){
+      destination=selected=null;
+      if (!personal) highlight();
+    }
     updateCard();
     if (JSON.stringify(points) !== JSON.stringify(stops.map(({lat,lng,reached})=>({lat,lng,reached})))) {
       points = stops.map(({lat,lng,reached})=>({lat,lng,reached}));
-      if (map.isStyleLoaded()) drawZones();
-      else map.once("idle",drawZones);
+      drawZones();
     }
     for (const [id, marker] of flags) {
       if (!stops.some(s=>s.id===id)) {
@@ -231,31 +353,49 @@
       map.fitBounds(box,{maxZoom:14,padding:48,duration:0});
       overview = true;
     }
-  });
+  }
   window.addEventListener("rf:locate",({detail:s})=>{
     if (!map) return unavailable();
+    if (!showFlags && flagControl) setFlags(true);
     const r = fleet.find(r=>r.rider_id===s.rider);
-    const fix = personal ? myFix : (r && hasFix(r) ? point(r) : null);
+    const fix = assignmentFix(s);
     destination=s.id;
+    routeKey="";
     following=false;
     if (!personal) {
-      selected=null;
+      selected=r?.session_id ?? null;
+      if (selected) refreshTrail(selected);
       if(!shown.includes(r)&&r){query.value="";mode="all";render();}
       highlight();
     }
     updateCard();
     const box = new maplibregl.LngLatBounds().extend([s.lng,s.lat]);
     if (fix) box.extend(fix);
-    map.fitBounds(box,{padding:{top:78,bottom:112,left:42,right:54},maxZoom:16,duration:duration()});
+    const padding={top:78,bottom:112,left:42,right:54};
+    map.fitBounds(box,{padding,maxZoom:16,duration:duration()});
+    if (fix) map.once("idle",()=>{
+      if (destination!==s.id || !route) return;
+      const view=map.getBounds();
+      if (route.path.some(xy=>!view.contains(xy))) {
+        for (const xy of route.path) box.extend(xy);
+        map.fitBounds(box,{padding,maxZoom:16,duration:duration()});
+      }
+    });
     target.scrollIntoView({block:"center",behavior:reduce.matches?"instant":"smooth"});
   });
   if(personal) {
-    let marker;
+    refreshTrail(session);
+    const trailTimer = setInterval(()=>{ if (!document.hidden) refreshTrail(session); },15000);
+    window.addEventListener("rf:sharing-ended",()=>{
+      sharingEnded = true;
+      clearInterval(trailTimer);
+    });
     window.addEventListener("rf:accepted",({detail:p})=>{
-      if(!map)return;
+      if(!map || sharingEnded)return;
       const point=[p.longitude,p.latitude];
+      if (Date.now()-Date.parse(p.recorded_at)>60000) return;
       myFix=point;
-      record("me",point);
+      refreshTrail(session);
       updateCard();
       if(!marker){
         marker=new maplibregl.Marker({color:"#f25832"}).setLngLat(point).addTo(map);
@@ -267,13 +407,14 @@
   }
   const markers=new Map(), list=el("fleet-list"), query=el("rider-query");
   const tabs=[...document.querySelectorAll(".fleet-tabs button")];
+  let offlineNames=[];
   let riders=[], shown=[], mode="all", initial=true, busy=false, failed=false;
   function fit(){
     const located=shown.filter(hasFix);
     if(!map||(!located.length && !flags.size))return;
     const box=new maplibregl.LngLatBounds();
     located.forEach(r=>box.extend(point(r)));
-    if (!query.value && mode==="all") flags.forEach(m=>box.extend(m.getLngLat()));
+    if (showFlags && !query.value && mode==="all") flags.forEach(m=>box.extend(m.getLngLat()));
     if(box.isEmpty())return;
     map.fitBounds(box,{maxZoom:14,padding:66,duration:initial?0:duration()});
     initial=false;
@@ -282,6 +423,7 @@
     const r=shown.find(item=>item.session_id===id);
     if(!r||!hasFix(r)||!map)return;
     selected=id;
+    refreshTrail(id);
     destination=null;
     following=true;
     updateCard();
@@ -298,8 +440,13 @@
   function render(reframe=false){
     if(reframe){destination=selected=null;}
     for(const id of trails.keys())if(!riders.some(r=>r.session_id===id))trails.delete(id);
-    for(const r of riders)if(live(r))record(r.session_id,point(r));
+    if (selected && !document.hidden) refreshTrail(selected);
     const needle=query.value.trim().toLowerCase();
+    const offline = stage.closest(".fleet-panel").querySelector(".offline-list");
+    const names = offlineNames.filter(name=>name.toLowerCase().includes(needle));
+    offline.hidden = mode!=="all" || !names.length;
+    offline.querySelector("span").textContent = names.length;
+    offline.querySelector("ul").replaceChildren(...names.map(name=>make("li","py-1",name)));
     const matches=riders.filter(r=>[r.rider_name,r.employee_code].join(" ").toLowerCase().includes(needle));
     const filtered={all:matches,live:matches.filter(live),delayed:matches.filter(r=>!live(r))};
     tabs.forEach(tab=>{
@@ -315,7 +462,7 @@
     const keys=new Set();
     for(const r of shown){
       const id=r.session_id, current=live(r);
-      const status=!hasFix(r)?"Waiting for GPS":current?"Live":"Last known";
+      const status=!hasFix(r)?"Waiting for GPS":current?(r.speed_mps!=null && r.speed_mps<0.6?"Stopped":"Live"):"Delayed";
       const meta=r.employee_code ? "Employee ID "+r.employee_code : "Field employee";
       keys.add(String(id));
       let row=list.querySelector('[data-session="'+id+'"]');
@@ -342,7 +489,7 @@
       button.querySelector("strong").textContent=r.rider_name;
       button.querySelector("small").textContent=meta;
       button.querySelector(".fix-details").textContent=r.last_recorded_at?
-        new Date(r.last_recorded_at).toLocaleTimeString()+" · "+r.total_distance_km+" km logged":"";
+        r.total_distance_km+" km · "+(r.speed_mps==null?"—":(r.speed_mps*3.6).toFixed(1))+" km/h · "+(r.last_recorded_at ? new Date(r.last_recorded_at).toLocaleTimeString("en-IN",{timeZone:"Asia/Kolkata"})+" IST" : "Waiting"):"";
       button.lastChild.className="status-pill "+(current?"fresh":"late");
       button.lastChild.textContent=status;
       if(!map||!hasFix(r))continue;
@@ -351,20 +498,23 @@
         const pin=make("button","fleet-pin");
         pin.type="button";
         pin.onclick=()=>focus(id);
-        pin.append(make("i",""));
+        pin.append(make("i",""),make("span","employee-pin-id"));
         marker=new maplibregl.Marker({element:pin}).setLngLat(point(r)).addTo(map);
         markers.set(id,marker);
       }
       const pin=marker.getElement();
       pin.classList.toggle("delayed",!current);
-      pin.firstChild.className="bi bi-person-fill";
-      pin.title=button.title;
-      pin.setAttribute("aria-label",button.title);
+      pin.firstChild.className=r.heading_deg==null?"bi bi-person-fill":"bi bi-cursor-fill";
+      pin.firstChild.style.transform="rotate("+((r.heading_deg??45)-45-map.getBearing())+"deg)";
+      const employeeId = r.employee_code || "ID "+r.rider_id;
+      pin.lastChild.textContent=employeeId;
+      pin.title=employeeId+" · "+button.title;
+      pin.setAttribute("aria-label",pin.title);
       move(marker,point(r));
       if(following && id===selected && current && !map.isMoving() && map.getCenter().distanceTo(point(r))>1)map.easeTo({center:point(r),duration:duration()});
     }
     for(const row of [...list.children])if(!keys.has(row.dataset.session))row.remove();
-    if(!shown.length)list.append(make("p","directory-empty",failed?"Refresh to reconnect.":riders.length?"No matching employees.":"No employees are live."));
+    if(!shown.length && offline.hidden)list.append(make("p","directory-empty",failed?"Refresh to reconnect.":riders.length?"No matching employees.":"No employees are live."));
     el("fit-fleet").disabled=(!visible.size&&!flags.size)||!map;
     hint(failed?"Employee location feed unavailable":!visible.size?(shown.length?"Waiting for GPS":"No locations to display"):"");
     if((initial&&!destination)||reframe)fit();
@@ -378,12 +528,14 @@
     const timeout=setTimeout(()=>controller.abort(),10000);
     button.disabled=true;
     try{
-      const data=await window.RoadFerry.apiFetch("/api/v1/tracking/live/",{signal:controller.signal,cache:"no-store"});
+      const data=await window.RoadFerry.apiFetch("/api/v1/tracking/live/?directory=true",{signal:controller.signal,cache:"no-store"});
       if(!Array.isArray(data?.riders))throw Error("No fleet");
+      offlineNames=data.offline || [];
       riders=fleet=data.riders;
       failed=false;
       el("map-time").textContent="Updated "+new Date().toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
     }catch{
+      offlineNames=[];
       failed=true;riders=fleet=[];initial=true;
       el("map-time").textContent="Retrying…";
     }finally{
