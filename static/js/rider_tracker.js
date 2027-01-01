@@ -1,8 +1,8 @@
 /* Active-session-only GPS tracker for Road Ferry Riders.
- * - Never collects location outside an explicitly active online session.
+ * - Discards the permission probe. Watches and uploads only during an active session.
  * - Requires explicit user consent before starting.
  * - Handles permission denial, stale coordinates, lost connectivity, and duplicate pings.
- * - Automatically clears queued pings and stops watchPosition on offline/logout.
+ * - Retains ordered samples on network loss. Explicit stop/logout clears pending fixes.
  */
 (function () {
   const QUEUE_KEY = "rf_pending_gps_pings";
@@ -20,7 +20,7 @@
   let activeSessionId = null;
   let flushing = false;
   let lastSentAt = 0;
-  const MIN_INTERVAL_MS = 8000;
+  let previousFix;
 
   function loadQueue() {
     try {
@@ -32,14 +32,14 @@
 
   function saveQueue(q) {
     try {
-      sessionStorage.setItem(QUEUE_KEY, JSON.stringify(q.slice(-40)));
+      sessionStorage.setItem(QUEUE_KEY, JSON.stringify(q));
     } catch (_e) {
-      // ignore storage quota errors
+      setStatusText("Storage full. GPS readings may be lost.", "danger");
     }
   }
 
   function clearQueue() {
-    sessionStorage.removeItem(QUEUE_KEY);
+    try { sessionStorage.removeItem(QUEUE_KEY); } catch { /* Storage may be disabled. */ }
   }
 
   function setStatusText(text, tone = "muted") {
@@ -69,53 +69,72 @@
 
   async function flushQueue() {
     if (flushing || !activeSessionId || !navigator.onLine) return;
-    const queue = loadQueue().filter(p => p.session_id === activeSessionId);
-    if (!queue.length) return;
     flushing = true;
-    const remaining = [];
-    for (const ping of queue) {
-      if (ping.session_id !== activeSessionId) break;
-      try {
-        const res = await window.RoadFerry.apiFetch("/api/v1/tracking/ping/", {
-          method: "POST",
-          body: JSON.stringify(ping),
-        });
-        updateMetrics(Object.assign({}, ping, res));
-      } catch (err) {
-        if (ping.session_id !== activeSessionId) { flushing = false; return; }
-        if ([401,403,409].includes(err.status)) {
-          // Session was closed server-side -> stop local tracking immediately!
-          stopWatch();
-          activeSessionId = null;
-          clearQueue();
-          flushing = false;
-          setStatusText("Tracking stopped: session is no longer active.", "warning");
-          return;
+    try {
+      while (activeSessionId && navigator.onLine) {
+        const ping = loadQueue().find(p => p.session_id === activeSessionId);
+        if (!ping) break;
+        try {
+          const res = await window.RoadFerry.apiFetch("/api/v1/tracking/ping/", {
+            method: "POST",
+            body: JSON.stringify(ping),
+          });
+          if (ping.session_id !== activeSessionId) return;
+          if (!res?.stored && !res?.duplicate) throw Error("Unconfirmed upload");
+          // Re-read after awaiting so fixes captured during upload survive.
+          saveQueue(loadQueue().filter(p => p.client_ping_id !== ping.client_ping_id));
+          updateMetrics({...ping, ...res});
+          setStatusText(res.accepted ? "GPS synced" : "GPS connected · " + res.filter_reason, "success");
+        } catch (err) {
+          if (ping.session_id !== activeSessionId) return;
+          if (err.status === 400) {
+            saveQueue(loadQueue().filter(p => p.client_ping_id !== ping.client_ping_id));
+            setStatusText("A malformed reading was skipped.", "warning");
+            await new Promise(resolve => setTimeout(resolve, 600));
+            continue;
+          }
+          if ([401,403,409].includes(err.status)) {
+            stopWatch();
+            activeSessionId = null;
+            clearQueue();
+            setStatusText("Tracking stopped: session is no longer active.", "warning");
+            return;
+          }
+          setStatusText("Upload paused. Retrying in order.", "warning");
+          setTimeout(flushQueue, 10000);
+          break;
         }
-        remaining.push(ping);
+        // Stay below the GPS endpoint's 120 requests per minute.
+        await new Promise(resolve => setTimeout(resolve, 600));
       }
+    } finally {
+      flushing = false;
     }
-    if (activeSessionId) saveQueue(remaining);
-    flushing = false;
   }
 
   function stopWatch() {
     if (watchId !== null && navigator.geolocation) {
       navigator.geolocation.clearWatch(watchId);
       watchId = null;
+      window.dispatchEvent(new CustomEvent("rf:sharing-ended"));
     }
   }
 
   function onPosition(pos) {
-    if (!activeSessionId) {
+    if (!activeSessionId || watchId === null) {
       stopWatch();
       return;
     }
     const now = Date.now();
-    if (now - lastSentAt < MIN_INTERVAL_MS) return;
-    lastSentAt = now;
-
     const c = pos.coords;
+    const time = pos.timestamp || now;
+    if (time <= lastSentAt || time > now + 5000 || !Number.isFinite(c.accuracy) || c.accuracy <= 0) return;
+    const still = previousFix && (c.speed == null || c.speed < 0.6) &&
+      Math.hypot(c.latitude - previousFix.latitude,
+        (c.longitude - previousFix.longitude) * Math.cos(c.latitude * Math.PI / 180)) * 111195 < 5;
+    if (time - lastSentAt < (still ? 15000 : 2900)) return;
+    lastSentAt = time;
+    previousFix = c;
     const ping = {
       session_id: activeSessionId,
       client_ping_id: window.RoadFerry.generatePingId(),
@@ -127,52 +146,18 @@
       recorded_at: new Date(pos.timestamp || now).toISOString(),
     };
 
-    if (!navigator.onLine) {
-      const q = loadQueue();
-      q.push(ping);
-      saveQueue(q);
-      setStatusText(`Offline — queued ${q.length} location update(s).`, "warning");
-      return;
-    }
-
-    window.RoadFerry.apiFetch("/api/v1/tracking/ping/", {
-      method: "POST",
-      body: JSON.stringify(ping),
-    })
-      .then((res) => {
-        if (ping.session_id !== activeSessionId) return;
-        updateMetrics(Object.assign({}, ping, res));
-        if (res.accepted) {
-          setStatusText(`Sharing live GPS (±${Math.round(ping.accuracy_m)}m accuracy).`, "success");
-        } else if (res.duplicate) {
-          setStatusText("Duplicate ping ignored safely.", "muted");
-        } else {
-          if (res.filter_reason === "TINY_MOVE") {
-            setStatusText("GPS connected. Waiting for movement.", "success");
-          } else {
-            setStatusText("Location skipped. Waiting for a more accurate fix.", "warning");
-          }
-        }
-        flushQueue();
-      })
-      .catch((err) => {
-        if (ping.session_id !== activeSessionId) return;
-        if ([401,403,409].includes(err.status)) {
-          stopWatch();
-          activeSessionId = null;
-          clearQueue();
-          setStatusText("Session ended on server. Tracking stopped.", "warning");
-          return;
-        }
-        const q = loadQueue();
-        q.push(ping);
-        saveQueue(q);
-        setStatusText("Connection interrupted — ping queued for retry.", "warning");
-      });
+    const queue = loadQueue();
+    queue.push(ping);
+    saveQueue(queue);
+    if (!navigator.onLine) setStatusText("Offline · queued " + queue.length, "warning");
+    flushQueue();
   }
 
   function onGeoError(err) {
     if (err.code === 1) {
+      stopWatch();
+      activeSessionId = null;
+      clearQueue();
       setStatusText("GPS permission denied. No live position. Enable location and reload, or go offline.", "danger");
     } else if (err.code === 2) {
       setStatusText("GPS signal unavailable right now. Move outdoors or check device location.", "warning");
@@ -193,7 +178,7 @@
     setStatusText("Waiting for GPS lock...", "info");
     watchId = navigator.geolocation.watchPosition(onPosition, onGeoError, {
       enableHighAccuracy: true,
-      maximumAge: 5000,
+      maximumAge: 0,
       timeout: 15000,
     });
   }
@@ -210,13 +195,17 @@
         return;
       }
       document.getElementById("rf-btn-go-online").disabled = true;
+      // Ask for device permission before opening a session. Discard this pre-session fix.
+      await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(
+        ()=>resolve(), reject, {maximumAge:0, timeout:15000}
+      ));
       const res = await window.RoadFerry.apiFetch("/api/v1/tracking/session/start/", {
         method: "POST",
         body: JSON.stringify({ consent_granted: true }),
       });
       if(!res?.active) throw Error("Sign in again to start your session.");
       clearQueue();
-      window.RoadFerry.showToast("Session opened. Waiting for GPS permission.", "success");
+      window.RoadFerry.showToast("Session opened. Starting GPS.", "success");
       setTimeout(() => window.location.reload(), 600);
     } catch (err) {
       document.getElementById("rf-btn-go-online").disabled = false;
@@ -226,7 +215,12 @@
 
   async function goOffline() {
     if (activeSessionId) {
-      sessionStorage.setItem(ending, String(activeSessionId));
+      stopWatch();
+      try {
+        sessionStorage.setItem(ending, String(activeSessionId));
+      } catch {
+        setStatusText("Device storage unavailable. Confirm the session closes before reloading.", "warning");
+      }
       channel?.postMessage({closed:activeSessionId});
     }
     stopWatch();
@@ -238,7 +232,7 @@
         body: JSON.stringify({}),
       });
       if (response?.active !== false) throw Error("Unable to confirm stop");
-      sessionStorage.removeItem(ending);
+      try { sessionStorage.removeItem(ending); } catch { /* The server confirmed closure. */ }
       window.RoadFerry.showToast("You are offline. Location collection stopped.", "info");
       window.location.reload();
     } catch (err) {
@@ -258,7 +252,15 @@
     if (offlineBtn) offlineBtn.addEventListener("click", goOffline);
 
     if (container && container.dataset.sessionId) {
-      if (sessionStorage.getItem(ending) === container.dataset.sessionId) {
+      let pending;
+      try {
+        pending = sessionStorage.getItem(ending);
+        sessionStorage.setItem(QUEUE_KEY, JSON.stringify(loadQueue()));
+      } catch {
+        setStatusText("Storage unavailable. Enable session storage to resume GPS.", "danger");
+        return;
+      }
+      if (pending === container.dataset.sessionId) {
         setStatusText("Sharing paused. Press Go offline to finish closing this session.", "warning");
       } else {
         startWatch(Number(container.dataset.sessionId));

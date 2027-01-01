@@ -101,4 +101,6 @@ def client_edit_view(request, pk: int):
         )
         messages.success(request, "Client details updated.")
         return redirect("clients:detail", pk=client.pk)
-    return render(request, "clients/client_form.html", {"form": form, "is_edit": True, "client": client})
+    return render(
+        request, "clients/client_form.html", {"form": form, "is_edit": True, "client": client}
+    )

@@ -161,9 +161,7 @@ class PhoneVerificationOTP(TimeStampedModel):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="otps")
     phone = models.CharField(max_length=20)
     code_hash = models.CharField(max_length=255)
-    purpose = models.CharField(
-        max_length=24, choices=Purpose.choices, default=Purpose.VERIFY_PHONE
-    )
+    purpose = models.CharField(max_length=24, choices=Purpose.choices, default=Purpose.VERIFY_PHONE)
     expires_at = models.DateTimeField(db_index=True)
     attempts = models.PositiveSmallIntegerField(default=0)
     max_attempts = models.PositiveSmallIntegerField(default=5)

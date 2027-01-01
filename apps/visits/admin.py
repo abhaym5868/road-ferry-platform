@@ -11,7 +11,16 @@ class SelfieEvidenceInline(admin.StackedInline):
 
 @admin.register(Visit)
 class VisitAdmin(admin.ModelAdmin):
-    list_display = ("id", "rider", "client", "lead", "purpose", "status", "visited_at", "reviewed_by")
+    list_display = (
+        "id",
+        "rider",
+        "client",
+        "lead",
+        "purpose",
+        "status",
+        "visited_at",
+        "reviewed_by",
+    )
     list_filter = ("status", "purpose")
     search_fields = ("rider__email", "rider__full_name", "location_label")
     inlines = [SelfieEvidenceInline]

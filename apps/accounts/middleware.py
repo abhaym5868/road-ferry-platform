@@ -22,9 +22,8 @@ class RequirePasswordChangeMiddleware:
         if user and user.is_authenticated and user.must_change_password:
             exempt_paths = {reverse(name) for name in self.EXEMPT_URL_NAMES}
             static_url = settings.STATIC_URL
-            if (
-                request.path not in exempt_paths
-                and not (static_url and request.path.startswith(static_url))
+            if request.path not in exempt_paths and not (
+                static_url and request.path.startswith(static_url)
             ):
                 change_url = reverse("accounts:change_temporary_password")
                 if request.path.startswith("/api/"):

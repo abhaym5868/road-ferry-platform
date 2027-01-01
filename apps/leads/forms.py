@@ -60,14 +60,15 @@ class LeadForm(StyledFormMixin, forms.ModelForm):
         self.fields["client"].required = False
         self._apply_bootstrap()
 
-
     def clean(self):
         data = super().clean()
         lat, lng = data.get("destination_lat"), data.get("destination_lng")
         if (lat is None) != (lng is None):
             self.add_error("destination_lat", "Choose a pin or enter both coordinates.")
         elif lat is not None and not (-90 <= lat <= 90 and -180 <= lng <= 180):
-            self.add_error("destination_lat", "Latitude must be ±90 or less and longitude ±180 or less.")
+            self.add_error(
+                "destination_lat", "Latitude must be ±90 or less and longitude ±180 or less."
+            )
         return data
 
 

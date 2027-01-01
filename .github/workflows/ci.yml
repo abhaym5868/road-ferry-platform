@@ -98,7 +98,10 @@ jobs:
           python manage.py makemigrations --check --dry-run
 
       - name: Run automated test suite against MySQL 8
-        run: python manage.py test tests --verbosity=2
+        # A fresh MySQL service creates this database for each job.
+        env:
+          USE_CI_MYSQL_DATABASE: "1"
+        run: python manage.py test tests --keepdb --noinput --verbosity=2
 
   docker-build:
     name: Build Docker Image (Post-Check)

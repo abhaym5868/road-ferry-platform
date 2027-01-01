@@ -139,7 +139,9 @@ class VisitsFollowupsAndHealthTests(TestCase):
         self.assertFalse(file.storage.exists(file.name))
         self.assertTrue(visit.has_gps_evidence)
         self.assertEqual(visit.status, Visit.Status.APPROVED)
-        self.assertEqual(self.client.get(reverse("visits:selfie_media", args=[visit.pk])).status_code, 404)
+        self.assertEqual(
+            self.client.get(reverse("visits:selfie_media", args=[visit.pk])).status_code, 404
+        )
         self.assertEqual(self.client.post(url, confirm).status_code, 404)
 
     def test_overdue_followup_reminder_command(self):

@@ -108,7 +108,9 @@ class LeadDetailAPIView(APIView):
     def get(self, request, pk: int):
         lead = scoped_leads_queryset(request.user).filter(pk=pk).first()
         if lead is None:
-            return Response({"detail": "Lead not found or access denied."}, status=status.HTTP_404_NOT_FOUND)
+            return Response(
+                {"detail": "Lead not found or access denied."}, status=status.HTTP_404_NOT_FOUND
+            )
         if not can_view_lead(request.user, lead):
             return Response({"detail": "Forbidden."}, status=status.HTTP_403_FORBIDDEN)
         return Response(LeadSerializer(lead).data)

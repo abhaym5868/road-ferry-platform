@@ -21,6 +21,15 @@ class RiderSessionAdmin(admin.ModelAdmin):
 
 @admin.register(RiderLocation)
 class RiderLocationAdmin(admin.ModelAdmin):
-    list_display = ("session", "rider", "latitude", "longitude", "accuracy_m", "is_accepted", "filter_reason", "recorded_at")
+    list_display = (
+        "session",
+        "rider",
+        "latitude",
+        "longitude",
+        "accuracy_m",
+        "is_accepted",
+        "filter_reason",
+        "recorded_at",
+    )
     list_filter = ("is_accepted", "filter_reason")
     search_fields = ("rider__email", "client_ping_id")

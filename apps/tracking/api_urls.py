@@ -8,5 +8,9 @@ urlpatterns = [
     path("session/stop/", api_views.StopSessionAPIView.as_view(), name="api_session_stop"),
     path("ping/", api_views.LocationPingAPIView.as_view(), name="api_location_ping"),
     path("live/", api_views.LiveRidersAPIView.as_view(), name="api_live_riders"),
-    path("sessions/<int:session_id>/route/", api_views.SessionRouteAPIView.as_view(), name="api_session_route"),
+    path(
+        "sessions/<int:session_id>/route/",
+        api_views.SessionRouteAPIView.as_view(),
+        name="api_session_route",
+    ),
 ]

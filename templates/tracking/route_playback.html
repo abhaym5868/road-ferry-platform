@@ -12,13 +12,20 @@
 {% endif %}
 {% endblock %}
 {% block extra_css %}
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+{% include "includes/map_css.html" %}
+<style>
+#rf-playback-map {height:clamp(280px,49dvh,720px)}
+.replay {background:var(--bs-body-bg);padding:16px;border-radius:20px;box-shadow:0 6px 24px #18345412;font-variant-numeric:tabular-nums}
+.replay button,.replay select {min-height:42px;min-width:42px}
+#rf-playback-events {max-height:160px;overflow:auto}
+@media(max-width:600px){.replay{position:sticky;bottom:calc(4.4rem + env(safe-area-inset-bottom));z-index:2;padding:12px 10px calc(12px + env(safe-area-inset-bottom))}}
+</style>
 {% endblock %}
 {% block content %}
 <div class="row g-3 mb-3">
-  <div class="col-4 col-md-3"><div class="rf-card p-3"><div class="small text-muted">Estimated Distance</div><div class="h5 fw-bold mb-0 tabular-nums">{{ session.total_distance_km }} km</div></div></div>
-  <div class="col-4 col-md-3"><div class="rf-card p-3"><div class="small text-muted">Accepted Points</div><div class="h5 fw-bold mb-0 text-success tabular-nums">{{ session.accepted_points_count }}</div></div></div>
-  <div class="col-4 col-md-3"><div class="rf-card p-3"><div class="small text-muted">Filtered Noise</div><div class="h5 fw-bold mb-0 text-warning tabular-nums">{{ session.rejected_points_count }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="rf-card p-3"><div class="small text-muted">Estimated Distance</div><div class="h5 fw-bold mb-0 tabular-nums">{{ session.total_distance_km }} km</div></div></div>
+  <div class="col-6 col-md-3"><div class="rf-card p-3"><div class="small text-muted">Accepted Points</div><div class="h5 fw-bold mb-0 text-success tabular-nums">{{ session.accepted_points_count }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="rf-card p-3"><div class="small text-muted">Filtered Noise</div><div class="h5 fw-bold mb-0 text-warning tabular-nums">{{ session.rejected_points_count }}</div></div></div>
   <div class="col-12 col-md-3"><div class="rf-card p-3"><div class="small text-muted">End Reason</div><div class="h6 fw-semibold mb-0">{{ session.get_end_reason_display|default:"Still Online" }}</div></div></div>
 </div>
 
@@ -27,22 +34,39 @@
 </div>
 
 <div class="rf-card overflow-hidden mb-3">
-  <div id="rf-playback-map" class="rf-map" data-session-id="{{ session.pk }}"></div>
+  <div id="rf-playback-map" data-session-id="{{ session.pk }}"></div>
 </div>
-
-<div class="rf-card">
-  <div class="rf-card-body d-flex align-items-center gap-3 flex-wrap">
-    <button type="button" id="rf-playback-play" class="btn btn-sm btn-rf-primary" disabled><i class="bi bi-play-fill"></i> Play</button>
-    <button type="button" id="rf-playback-pause" class="btn btn-sm btn-outline-secondary" disabled><i class="bi bi-pause-fill"></i> Pause</button>
-    <input type="range" id="rf-playback-slider" class="form-range flex-grow-1" style="min-width:180px;" min="0" max="0" value="0" disabled>
-    <div class="small text-end">
-      <div id="rf-playback-time" class="fw-semibold tabular-nums">—</div>
-      <div id="rf-playback-meta" class="text-muted tabular-nums"></div>
-    </div>
+<div class="replay">
+  <div class="small fw-semibold" id="rf-playback-time">Loading GPS…</div>
+  <input type="range" id="rf-playback-slider" aria-label="Elapsed milliseconds" class="form-range my-2" min="0" max="0" value="0" disabled>
+  <div class="d-flex gap-2 flex-wrap align-items-center">
+    <button type="button" id="rf-playback-prev" class="btn btn-light" aria-label="Previous reading" disabled>‹</button>
+    <button id="rf-playback-play" class="btn btn-rf-primary" disabled>Play</button>
+    <button id="rf-playback-pause" class="btn btn-outline-secondary" disabled>Pause</button>
+    <button id="rf-playback-next" class="btn btn-light" aria-label="Next reading" disabled>›</button>
+    <select id="rf-playback-rate" aria-label="Playback speed" class="form-select w-auto">
+      <option value="1">1×</option><option value="5">5×</option><option value="15">15×</option>
+      <option value="30">30×</option><option value="60">60×</option><option value="120">120×</option>
+    </select>
+    <button type="button" id="rf-playback-theme" aria-pressed="false" class="btn btn-light" disabled>Night map</button>
   </div>
+  <div id="rf-playback-meta" class="small mt-2 text-muted"></div>
+</div>
+<div class="rf-card p-3 mt-3 small">
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+    <label for="rf-playback-at" class="fw-semibold">Find location · IST</label>
+    <input class="form-control form-control-sm w-auto" style="max-width:100%" id="rf-playback-at" type="datetime-local" step="0.001" disabled>
+    <button class="btn btn-sm btn-outline-primary" id="rf-playback-find" disabled>Nearest reading</button>
+  </div>
+  <div class="text-primary mb-2" id="rf-playback-match" role="status"></div>
+  <strong>Recorded GPS · straight segments between fixes</strong>
+  <div id="rf-playback-stats" class="my-2"></div>
+  Intervals over 60 seconds are excluded from movement estimates. Stops use the last confirmed position.
+  <div id="rf-playback-events" class="d-grid gap-2 mt-2"></div>
 </div>
 {% endblock %}
 {% block extra_js %}
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-<script src="{% static 'js/route_playback.js' %}"></script>
+<script src="https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.js" defer></script>
+<script src="{% static 'js/gps_samples.js' %}" defer></script>
+<script src="{% static 'js/route_playback.js' %}" defer></script>
 {% endblock %}

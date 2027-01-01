@@ -31,10 +31,7 @@ def haversine_meters(lat1: float, lon1: float, lat2: float, lon2: float) -> floa
     phi2 = math.radians(lat2)
     d_phi = math.radians(lat2 - lat1)
     d_lambda = math.radians(lon2 - lon1)
-    a = (
-        math.sin(d_phi / 2.0) ** 2
-        + math.cos(phi1) * math.cos(phi2) * math.sin(d_lambda / 2.0) ** 2
-    )
+    a = math.sin(d_phi / 2.0) ** 2 + math.cos(phi1) * math.cos(phi2) * math.sin(d_lambda / 2.0) ** 2
     c = 2.0 * math.atan2(math.sqrt(a), math.sqrt(max(0.0, 1.0 - a)))
     return EARTH_RADIUS_METERS * c
 
@@ -208,11 +205,14 @@ def ingest_location_ping(
     filter_reason = RiderLocation.FilterReason.NONE
     segment_distance_m = 0.0
 
+    # Replays must belong to the current session and still pass ordering checks.
     age_seconds = (now - recorded_at).total_seconds()
-    if age_seconds > stale_seconds or age_seconds < -60:
+    before_session = session_id is not None and recorded_at < session.started_at
+    expired = age_seconds > stale_seconds and session_id is None
+    if age_seconds < -5 or before_session or expired:
         is_accepted = False
         filter_reason = RiderLocation.FilterReason.STALE
-    elif accuracy_m > max_accuracy:
+    elif not 0 < accuracy_m <= max_accuracy:
         is_accepted = False
         filter_reason = RiderLocation.FilterReason.LOW_ACCURACY
     else:
@@ -226,20 +226,29 @@ def ingest_location_ping(
             dist_m = haversine_meters(
                 float(prev.latitude), float(prev.longitude), latitude, longitude
             )
+            # A stationary observation confirms continuity without adding mileage.
+            heartbeat = (
+                session.locations.filter(
+                    filter_reason=RiderLocation.FilterReason.TINY_MOVE,
+                    recorded_at__gt=prev.recorded_at,
+                )
+                .order_by("-recorded_at")
+                .first()
+            )
+            if heartbeat:
+                dt = (recorded_at - heartbeat.recorded_at).total_seconds()
             if dt <= 0:
-                # Out-of-order / duplicate timestamp
                 is_accepted = False
                 filter_reason = RiderLocation.FilterReason.STALE
-            elif dist_m < min_dist_m:
-                # Jitter / stationary noise — keep point rejected for distance calc
+            elif dt <= 60 and dist_m < max(min_dist_m, min(accuracy_m, prev.accuracy_m) * 0.5):
                 is_accepted = False
                 filter_reason = RiderLocation.FilterReason.TINY_MOVE
             else:
-                speed_kmh = (dist_m / 1000.0) / (dt / 3600.0)
-                if speed_kmh > max_speed_kmh or (dist_m / 1000.0) > max_jump_km:
+                speed_kmh = dist_m * 3.6 / dt
+                if speed_kmh > max_speed_kmh or (dt <= 60 and dist_m / 1000.0 > max_jump_km):
                     is_accepted = False
                     filter_reason = RiderLocation.FilterReason.SPEED_JUMP
-                else:
+                elif dt <= 60:
                     segment_distance_m = dist_m
 
     lat_dec = Decimal(f"{latitude:.6f}")
@@ -295,7 +304,7 @@ def ingest_location_ping(
         ]
     )
     _sync_rider_online_flag(rider, True)
-    if is_accepted:
+    if is_accepted or filter_reason == RiderLocation.FilterReason.TINY_MOVE:
         from .arrivals import record_arrivals
 
         record_arrivals(loc)
