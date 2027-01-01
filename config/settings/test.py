@@ -40,6 +40,12 @@ if os.environ.get("DB_ENGINE", "") != "django.db.backends.mysql":
             "NAME": ":memory:",
         }
     }
+elif os.environ.get("USE_CI_MYSQL_DATABASE") == "1":
+    # Only reuse the disposable schema from the loopback CI service.
+    db = DATABASES["default"]
+    if db["HOST"] != "127.0.0.1" or db["NAME"] != "road_ferry_test":
+        raise RuntimeError("Expected the isolated CI MySQL database.")
+    db["TEST"] = {"NAME": "road_ferry_test"}
 
 # Disable global DRF throttling only where tests opt out; keep endpoint throttles testable
 REST_FRAMEWORK = {
