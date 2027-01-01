@@ -150,7 +150,9 @@ def lead_edit_view(request, pk: int):
     if not request.user.is_admin_role and lead.destination_lat is not None:
         lead_form.fields["scheduled_for"].disabled = True
     if request.method == "POST" and lead_form.is_valid():
-        if {"destination_lat", "destination_lng", "assigned_to", "scheduled_for"} & set(lead_form.changed_data):
+        if {"destination_lat", "destination_lng", "assigned_to", "scheduled_for"} & set(
+            lead_form.changed_data
+        ):
             lead.arrived_at = None
         with transaction.atomic():
             lead = lead_form.save(commit=False)

@@ -31,7 +31,9 @@ def visit_list_view(request):
         qs = qs.filter(status=status_filter)
     photos = None
     if request.user.is_admin_role:
-        photos = SelfieEvidence.objects.aggregate(count=Count("pk"), size=Sum("file_size_bytes", default=0))
+        photos = SelfieEvidence.objects.aggregate(
+            count=Count("pk"), size=Sum("file_size_bytes", default=0)
+        )
         if request.GET.get("photos"):
             qs = qs.filter(selfie_evidence__isnull=False)
     filters = request.GET.copy()
@@ -64,11 +66,15 @@ def visit_create_view(request):
                 visit = form.save(commit=False)
                 visit.rider = request.user
                 visit.visited_at = now
-                visit.session = get_active_session(request.user) if request.user.is_rider_role else None
+                visit.session = (
+                    get_active_session(request.user) if request.user.is_rider_role else None
+                )
                 if has_gps:
                     visit.latitude = Decimal(f"{lat:.6f}")
                     visit.longitude = Decimal(f"{lng:.6f}")
-                    visit.accuracy_m = round(float(acc), 2) if acc is not None and acc >= 0 else None
+                    visit.accuracy_m = (
+                        round(float(acc), 2) if acc is not None and acc >= 0 else None
+                    )
                     visit.location_captured_at = now
                 visit.save()
                 attach_selfie_evidence(
@@ -103,7 +109,11 @@ def visit_detail_view(request, pk: int):
     )
     if not request.user.is_admin_role and visit.rider_id != request.user.pk:
         raise PermissionDenied("You do not have permission to view this visit.")
-    review_form = VisitReviewForm(initial={"decision": Visit.Status.APPROVED}) if request.user.is_admin_role else None
+    review_form = (
+        VisitReviewForm(initial={"decision": Visit.Status.APPROVED})
+        if request.user.is_admin_role
+        else None
+    )
     return render(
         request,
         "visits/visit_detail.html",
@@ -125,7 +135,9 @@ def visit_review_view(request, pk: int):
                     review_notes=form.cleaned_data["review_notes"],
                     request=request,
                 )
-                messages.success(request, f"Visit #{visit.pk} updated to {visit.get_status_display()}.")
+                messages.success(
+                    request, f"Visit #{visit.pk} updated to {visit.get_status_display()}."
+                )
             except VisitEvidenceError as exc:
                 messages.error(request, str(exc))
     return redirect("visits:detail", pk=visit.pk)
@@ -136,9 +148,7 @@ def selfie_media_view(request, pk: int):
     """Authorized private media endpoint for selfie evidence.
     Admins can view all selfies; Riders can view only their own.
     """
-    evidence = get_object_or_404(
-        SelfieEvidence.objects.select_related("visit"), visit_id=pk
-    )
+    evidence = get_object_or_404(SelfieEvidence.objects.select_related("visit"), visit_id=pk)
     if not request.user.is_admin_role and evidence.visit.rider_id != request.user.pk:
         raise PermissionDenied("You do not have permission to access this selfie evidence.")
 
@@ -171,9 +181,10 @@ def delete_selfie_view(request, pk, photo_id):
                 SelfieEvidence.objects.select_for_update(), pk=photo_id, visit_id=pk
             )
             name, storage = photo.image.name, photo.image.storage
-            if not name.startswith("selfies/") or SelfieEvidence.objects.filter(
-                image=name
-            ).exclude(pk=photo_id).exists():
+            if (
+                not name.startswith("selfies/")
+                or SelfieEvidence.objects.filter(image=name).exclude(pk=photo_id).exists()
+            ):
                 raise PermissionDenied
             size = photo.file_size_bytes
             photo.delete()

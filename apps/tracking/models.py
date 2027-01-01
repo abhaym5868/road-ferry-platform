@@ -133,7 +133,9 @@ class RiderLocation(models.Model):
         indexes = [
             models.Index(fields=["session", "recorded_at"], name="idx_loc_session_recorded"),
             models.Index(fields=["rider", "recorded_at"], name="idx_loc_rider_recorded"),
-            models.Index(fields=["session", "is_accepted", "recorded_at"], name="idx_loc_sess_acc_rec"),
+            models.Index(
+                fields=["session", "is_accepted", "recorded_at"], name="idx_loc_sess_acc_rec"
+            ),
         ]
         constraints = [
             models.UniqueConstraint(
@@ -155,4 +157,6 @@ class RiderLocation(models.Model):
         ]
 
     def __str__(self) -> str:
-        return f"Loc({self.rider_id}, {self.latitude}, {self.longitude} @ {self.recorded_at:%H:%M:%S})"
+        return (
+            f"Loc({self.rider_id}, {self.latitude}, {self.longitude} @ {self.recorded_at:%H:%M:%S})"
+        )

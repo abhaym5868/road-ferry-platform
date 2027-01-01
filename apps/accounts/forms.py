@@ -28,7 +28,7 @@ class EmailLoginForm(StyledFormMixin, forms.Form):
         strip=False,
         widget=forms.PasswordInput(
             attrs={"placeholder": "Enter password", "autocomplete": "current-password"}
-        )
+        ),
     )
 
     def __init__(self, *args, **kwargs):
@@ -152,11 +152,13 @@ class RiderEditForm(StyledFormMixin, forms.ModelForm):
 
 class FirstLoginPasswordForm(StyledFormMixin, forms.Form):
     new_password1 = forms.CharField(
-        label="New password", strip=False,
+        label="New password",
+        strip=False,
         widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
     )
     new_password2 = forms.CharField(
-        label="Confirm new password", strip=False,
+        label="Confirm new password",
+        strip=False,
         widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
     )
 

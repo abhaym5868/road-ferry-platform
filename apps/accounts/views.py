@@ -219,31 +219,58 @@ def profile_view(request):
                 user.phone_verified = False
                 user.phone_verified_at = None
                 user.otps.filter(is_consumed=False).update(is_consumed=True)
-            user.save(update_fields=["full_name", "phone", "phone_verified", "phone_verified_at", "updated_at"])
-            log_audit_event(action="PROFILE_UPDATED", request=request, target_type="User", target_id=user.pk)
+            user.save(
+                update_fields=[
+                    "full_name",
+                    "phone",
+                    "phone_verified",
+                    "phone_verified_at",
+                    "updated_at",
+                ]
+            )
+            log_audit_event(
+                action="PROFILE_UPDATED", request=request, target_type="User", target_id=user.pk
+            )
         messages.success(request, "Your profile has been updated.")
         return redirect("accounts:profile")
-    return render(request, "accounts/profile.html", {
-        "profile": getattr(user, "rider_profile", None), "form": form,
-    })
+    return render(
+        request,
+        "accounts/profile.html",
+        {
+            "profile": getattr(user, "rider_profile", None),
+            "form": form,
+        },
+    )
 
 
 @admin_required
 @never_cache
 @sensitive_post_parameters("new_password1", "new_password2")
 def employee_password(request, pk):
-    employee = get_object_or_404(User, pk=pk, role=User.Role.RIDER, is_superuser=False, is_staff=False)
+    employee = get_object_or_404(
+        User, pk=pk, role=User.Role.RIDER, is_superuser=False, is_staff=False
+    )
     form = FirstLoginPasswordForm(request.POST if request.method == "POST" else None, user=employee)
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
-            stop_rider_session(rider=employee, actor=request.user, request=request,
-                               end_reason=RiderSession.EndReason.ADMIN_CLOSED)
+            stop_rider_session(
+                rider=employee,
+                actor=request.user,
+                request=request,
+                end_reason=RiderSession.EndReason.ADMIN_CLOSED,
+            )
             employee.set_password(form.cleaned_data["new_password1"])
             employee.must_change_password = True
             employee.save(update_fields=["password", "must_change_password", "updated_at"])
-            log_audit_event(action="EMPLOYEE_PASSWORD_RESET", request=request,
-                            target_type="User", target_id=employee.pk)
-        messages.success(request, "Temporary password saved. The employee must change it at sign-in.")
+            log_audit_event(
+                action="EMPLOYEE_PASSWORD_RESET",
+                request=request,
+                target_type="User",
+                target_id=employee.pk,
+            )
+        messages.success(
+            request, "Temporary password saved. The employee must change it at sign-in."
+        )
         return redirect("accounts:rider_list")
     return render(request, "accounts/employee_password.html", {"employee": employee, "form": form})
 
@@ -334,7 +361,16 @@ def rider_edit_view(request, pk: int):
                 rider_user.otps.filter(is_consumed=False).update(is_consumed=True)
             rider_user.phone = form.cleaned_data["phone"]
             rider_user.is_active = form.cleaned_data["is_active"]
-            rider_user.save(update_fields=["full_name", "phone", "phone_verified", "phone_verified_at", "is_active", "updated_at"])
+            rider_user.save(
+                update_fields=[
+                    "full_name",
+                    "phone",
+                    "phone_verified",
+                    "phone_verified_at",
+                    "is_active",
+                    "updated_at",
+                ]
+            )
             if not rider_user.is_active:
                 stop_rider_session(
                     rider=rider_user,
