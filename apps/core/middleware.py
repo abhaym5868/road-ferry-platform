@@ -36,7 +36,9 @@ class SecurityHeadersMiddleware:
         response.setdefault("X-Content-Type-Options", "nosniff")
         response.setdefault("X-Frame-Options", "DENY")
         response.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-        response.setdefault("Permissions-Policy", "geolocation=(self), camera=(self), microphone=()")
+        response.setdefault(
+            "Permissions-Policy", "geolocation=(self), camera=(self), microphone=()"
+        )
         if not settings.DEBUG:
             response.setdefault("Content-Security-Policy", self.CSP_POLICY)
         return response
@@ -57,7 +59,11 @@ class RequestLoggingMiddleware:
         response["X-Request-ID"] = request_id
 
         if request.path not in ("/healthz/", "/readyz/"):
-            user_id = request.user.pk if getattr(request, "user", None) and request.user.is_authenticated else None
+            user_id = (
+                request.user.pk
+                if getattr(request, "user", None) and request.user.is_authenticated
+                else None
+            )
             logger.info(
                 "%s %s %s (%.2fms)",
                 request.method,

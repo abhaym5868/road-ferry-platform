@@ -54,6 +54,10 @@
       </a>
 
       <div class="rf-nav-label">Tracking</div>
+      {% url 'tracking:planner' as planner_url %}
+      {% if planner_url %}
+      <a href="{{ planner_url }}" class="rf-nav-link"><i class="bi bi-signpost"></i>Route planner</a>
+      {% endif %}
       {% if is_rider_user %}
       <a href="{% url 'tracking:rider_console' %}" class="rf-nav-link {% if request.resolver_match.url_name == 'rider_console' %}active{% endif %}">
         <i class="bi bi-geo-alt"></i><span>Go Live & GPS</span>

@@ -42,7 +42,9 @@ def validate_selfie_file(upload: UploadedFile) -> tuple[str, str, int]:
     pos = upload.tell()
     header = upload.read(32)
     detected_type = _detect_image_type(header)
-    allowed = getattr(settings, "ALLOWED_SELFIE_CONTENT_TYPES", ("image/jpeg", "image/png", "image/webp"))
+    allowed = getattr(
+        settings, "ALLOWED_SELFIE_CONTENT_TYPES", ("image/jpeg", "image/png", "image/webp")
+    )
     if detected_type not in allowed:
         upload.seek(pos)
         raise VisitEvidenceError("Upload a valid JPEG, PNG, or WebP image file.")

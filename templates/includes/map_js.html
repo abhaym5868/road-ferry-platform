@@ -1,3 +1,11 @@
 {% load static %}
-<script src="https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.js" defer></script>
+<script src="{% static 'vendor/maplibre.js' %}" defer></script>
+{% if planner %}
+{{ map_config|json_script:"rf-map-config" }}
+<script src="{% static 'vendor/maps.js' %}" defer></script>
+{% else %}
+<script src="{% static 'js/gps_samples.js' %}" defer></script>
+<script src="{% static 'js/road_preview.js' %}" defer></script>
 <script src="{% static 'js/live_map.js' %}" defer></script>
+
+{% endif %}

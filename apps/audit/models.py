@@ -36,7 +36,9 @@ class AuditEvent(models.Model):
         ]
 
     def __str__(self) -> str:
-        return f"{self.action} by {self.actor_email or 'system'} at {self.created_at:%Y-%m-%d %H:%M}"
+        return (
+            f"{self.action} by {self.actor_email or 'system'} at {self.created_at:%Y-%m-%d %H:%M}"
+        )
 
 
 class Notification(models.Model):
@@ -55,9 +57,7 @@ class Notification(models.Model):
         on_delete=models.CASCADE,
         related_name="notifications",
     )
-    notification_type = models.CharField(
-        max_length=24, choices=Type.choices, default=Type.SYSTEM
-    )
+    notification_type = models.CharField(max_length=24, choices=Type.choices, default=Type.SYSTEM)
     title = models.CharField(max_length=150)
     message = models.TextField(blank=True)
     link_url = models.CharField(max_length=255, blank=True)

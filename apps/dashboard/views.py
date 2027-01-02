@@ -45,9 +45,7 @@ def _admin_dashboard(request):
         or 0
     )
 
-    lead_breakdown = (
-        Lead.objects.values("status").annotate(total=Count("id")).order_by("status")
-    )
+    lead_breakdown = Lead.objects.values("status").annotate(total=Count("id")).order_by("status")
     active_sessions = (
         RiderSession.objects.select_related("rider", "rider__rider_profile")
         .filter(status=RiderSession.Status.ACTIVE)

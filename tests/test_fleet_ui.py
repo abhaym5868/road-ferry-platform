@@ -1,4 +1,5 @@
 from django.test import TestCase
+
 from apps.accounts.models import RiderProfile, User
 
 

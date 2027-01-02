@@ -23,9 +23,9 @@ def rider_tracking_view(request):
 
 @admin_required
 def live_map_view(request):
-    active_sessions = RiderSession.objects.select_related(
-        "rider", "rider__rider_profile"
-    ).filter(status=RiderSession.Status.ACTIVE)
+    active_sessions = RiderSession.objects.select_related("rider", "rider__rider_profile").filter(
+        status=RiderSession.Status.ACTIVE
+    )
     return render(
         request,
         "tracking/live_map.html",
@@ -38,6 +38,17 @@ def session_list_view(request):
     qs = RiderSession.objects.select_related("rider", "rider__rider_profile")
     if not request.user.is_admin_role:
         qs = qs.filter(rider=request.user)
+    from datetime import date
+
+    day = request.GET.get("day", "")
+    employee = request.GET.get("employee", "").strip()
+    if employee:
+        qs = qs.filter(rider__full_name__icontains=employee)
+    if day:
+        try:
+            qs = qs.filter(started_at__date=date.fromisoformat(day))
+        except ValueError:
+            day = ""
     status_filter = request.GET.get("status", "")
     if status_filter in RiderSession.Status.values:
         qs = qs.filter(status=status_filter)
@@ -46,6 +57,8 @@ def session_list_view(request):
         request,
         "tracking/session_list.html",
         {
+            "day": day,
+            "employee": employee,
             "page_obj": page_obj,
             "status_filter": status_filter,
             "status_choices": RiderSession.Status.choices,
@@ -84,5 +97,21 @@ def destinations(request):
 
     from .arrivals import destination_feed
 
-    return JsonResponse({"stops": destination_feed(request.user)},
-                        headers={"Cache-Control": "private, no-store"})
+    return JsonResponse(
+        {"stops": destination_feed(request.user)}, headers={"Cache-Control": "private, no-store"}
+    )
+
+
+@login_required
+def planner_view(request):
+    from django.conf import settings
+
+    if not (request.user.is_admin_role or request.user.is_rider_role):
+        raise PermissionDenied
+    config = {
+        "archive": settings.PMTILES_URL,
+        "style": settings.MAP_STYLE_URL,
+        "search": bool(settings.PHOTON_URL),
+        "route": bool(settings.OSRM_URL),
+    }
+    return render(request, "tracking/plan.html", {"map_config": config})
